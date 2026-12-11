@@ -14,20 +14,13 @@ namespace FitGym.Controllers
             new WorkoutClass { Id = 1, TrainerId = 1, Name = "Morning Yoga", Schedule = DateTime.Now.AddDays(1).Date.AddHours(7), Capacity = 10, EnrolledCount = 0 }
         };
 
-        /// <summary>
-        /// Get the list of all group classes. Accessible to all authenticated users.
-        /// GET: api/workout-classes
-        /// </summary>
+      
         [HttpGet]
         public ActionResult<IEnumerable<WorkoutClass>> GetAll()
         {
             return Ok(_classes);
         }
 
-        /// <summary>
-        /// Create a new group class. Trainer or Admin only.
-        /// POST: api/workout-classes
-        /// </summary>
         [HttpPost]
         [Authorize(Roles = "Trainer,Admin")]
         public ActionResult<WorkoutClass> Create(CreateClassRequest request)
