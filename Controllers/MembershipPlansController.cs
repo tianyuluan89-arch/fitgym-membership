@@ -7,7 +7,7 @@ using FitGym.Models;
 namespace FitGym.Controllers
 {
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/membership-plans")]
     public class MembershipPlansController : ControllerBase
     {
         private readonly FitGymDbContext _db;
@@ -29,3 +29,4 @@ namespace FitGym.Controllers
         }
     }
 }
+

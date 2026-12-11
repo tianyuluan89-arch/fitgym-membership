@@ -7,7 +7,7 @@ using FitGym.Models;
 namespace FitGym.Controllers
 {
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/workout-classes")]
     [Authorize]
     public class WorkoutClassesController : ControllerBase
     {
@@ -54,3 +54,4 @@ namespace FitGym.Controllers
         public int Capacity { get; set; }
     }
 }
+

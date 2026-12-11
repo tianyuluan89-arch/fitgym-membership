@@ -1,0 +1,113 @@
+# FitGym Membership API
+
+A REST API for a gym: members and their subscriptions, payments, scheduled workout
+classes, bookings and attendance. Built as the SE (Introduction to Software Engineering)
+project for group 972405.
+
+## Stack
+
+| Layer | Technology |
+| --- | --- |
+| Web | ASP.NET Core 9 Web API, Swagger UI |
+| Business rules | Services behind interfaces, registered with DI |
+| Persistence | Entity Framework Core 9 on SQLite |
+| Security | JWT bearer tokens with role-based authorization |
+| Tests | xUnit: 5 unit tests and 5 integration tests |
+
+## Project layout
+
+```
+Controllers/        HTTP endpoints, request validation and status codes
+Services/           business rules (booking, subscription, payment, attendance, tokens)
+Models/             the eight entities
+Data/               FitGymDbContext and the demo seed
+FitGym.Tests/       unit tests and API integration tests
+postman/            Postman collection for manual checks
+```
+
+## Getting started
+
+Requires the .NET 9 SDK.
+
+```
+git clone https://github.com/tianyuluan89-arch/fitgym-membership.git
+cd fitgym-membership
+dotnet restore
+dotnet run
+```
+
+The API listens on the port printed in the console; Swagger UI is served at
+`/swagger` while the environment is `Development`.
+
+## Database
+
+The API stores everything in a SQLite file, so data survives a restart.
+
+- The file is `fitgym.db` in the project directory. It is created on the first start
+  (`EnsureCreated`) and is excluded from git.
+- The first run also loads the demo data: two trainers, two membership plans, five
+  workout classes and one demo member.
+- To start from an empty database, stop the API, delete `fitgym.db` and run it again.
+- The connection string is `ConnectionStrings:FitGym` in `appsettings.json`.
+
+## Authentication
+
+`POST /api/auth/login` with `{"userId": 1}` returns a token for the `Member` role.
+`POST /api/auth/register` creates a member and returns a token for it. Send it as
+`Authorization: Bearer <token>`.
+
+Available roles are `Member`, `Trainer`, `Receptionist` and `Admin`.
+
+## Endpoints
+
+| Method | Route | Role | Purpose |
+| --- | --- | --- | --- |
+| POST | /api/auth/register | anonymous | register a member, return a token |
+| POST | /api/auth/login | anonymous | issue a token for a user id |
+| GET | /api/members | Admin, Receptionist | list members |
+| GET | /api/members/{id} | Admin, Receptionist | read one member |
+| GET | /api/membership-plans | any authenticated user | list membership plans |
+| GET | /api/workout-classes | any authenticated user | list scheduled classes |
+| POST | /api/workout-classes | Trainer, Admin | schedule a class |
+| POST | /api/subscriptions | any authenticated user | create a pending subscription |
+| GET | /api/subscriptions/active/{memberId} | Member, Receptionist | active subscription of a member |
+| POST | /api/payments | Member, Receptionist | record a payment and activate the subscription |
+| POST | /api/workout-classes/{classId}/book | Member | book a class |
+| DELETE | /api/bookings/{id}/cancel | Member | cancel a booking |
+| POST | /api/attendance | Trainer | check a member in to a class |
+
+## Business rules
+
+1. A booking is rejected with `409` when the class is full.
+2. A booking is rejected with `409` when the member already holds an active booking in
+   the same time slot.
+3. A booking is rejected with `403` when the member has no active, unexpired subscription.
+4. A subscription becomes `Active` only after a payment is recorded.
+5. A member cannot check in twice to the same class (`409`).
+6. Email addresses are unique (`409` on a second registration with the same address).
+
+## Tests
+
+```
+dotnet test
+```
+
+The suite covers the service rules directly and exercises the API end to end on an
+in-memory SQLite database, so it never touches `fitgym.db`.
+
+## Demo walkthrough
+
+1. `dotnet run`, open `/swagger`.
+2. `POST /api/auth/register` with a new email, copy the token, click Authorize.
+3. `GET /api/membership-plans` - two plans come from the database.
+4. `POST /api/subscriptions` for the new member, then `POST /api/payments` - the
+   subscription turns `Active`.
+5. `GET /api/workout-classes`, then `POST /api/workout-classes/{id}/book`.
+6. Stop the API, start it again, call `GET /api/workout-classes` - the booking is still
+   there, because it was written to `fitgym.db`.
+
+## Branching
+
+`main` holds released states, `develop` integrates the work and every task gets a
+`feature/LUAN2-xx` branch that is merged back with a merge commit, so the history shows
+where each feature started and where it joined.
