@@ -15,7 +15,7 @@ namespace FitGym.Tests
             Assert.NotNull(member);
             Assert.Equal("John Doe", member.FullName);
             Assert.Equal("Active", member.Status);
-            Assert.Single(service.GetAll().Where(m => m.Email == "john@example.com"));
+            Assert.Single(service.GetAll(), m => m.Email == "john@example.com");
         }
 
         // Registering with an existing email throws DUPLICATE_EMAIL
@@ -31,3 +31,4 @@ namespace FitGym.Tests
         }
     }
 }
+
