@@ -10,7 +10,8 @@ namespace FitGym.Tests
         [Fact]
         public void RecordPayment_NonexistentSubscription_ThrowsSubscriptionNotFound()
         {
-            var service = new PaymentService();
+            using var db = TestDb.Create();
+            var service = new PaymentService(db);
             var ex = Assert.Throws<InvalidOperationException>(() => service.RecordPayment(1, 30m, "Card"));
             Assert.Equal("SUBSCRIPTION_NOT_FOUND", ex.Message);
         }

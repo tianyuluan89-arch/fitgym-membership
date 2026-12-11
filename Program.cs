@@ -1,13 +1,23 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using FitGym.Data;
 using FitGym.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        // Navigation properties form a graph (subscription <-> payments); never walk it twice.
+        options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
+    });
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+builder.Services.AddDbContext<FitGymDbContext>(options =>
+    options.UseSqlite(builder.Configuration.GetConnectionString("FitGym") ?? "Data Source=fitgym.db"));
 
 builder.Services.AddScoped<IMemberService, MemberService>();
 builder.Services.AddScoped<ISubscriptionService, SubscriptionService>();
@@ -37,6 +47,14 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+// Create the SQLite schema on first run and load the demo data once.
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<FitGymDbContext>();
+    db.Database.EnsureCreated();
+    SeedData.EnsureSeeded(db);
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -50,3 +68,4 @@ app.MapControllers();
 
 app.Run();
 public partial class Program {}
+

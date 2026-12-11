@@ -10,7 +10,8 @@ namespace FitGym.Tests
         [Fact]
         public void BookClass_NoClassStored_ThrowsClassNotFound()
         {
-            var service = new BookingService();
+            using var db = TestDb.Create();
+            var service = new BookingService(db);
             var ex = Assert.Throws<InvalidOperationException>(() => service.BookClass(1, 999));
             Assert.Equal("CLASS_NOT_FOUND", ex.Message);
         }
@@ -19,7 +20,8 @@ namespace FitGym.Tests
         [Fact]
         public void CancelBooking_NonexistentBooking_ReturnsFalse()
         {
-            var service = new BookingService();
+            using var db = TestDb.Create();
+            var service = new BookingService(db);
             Assert.False(service.CancelBooking(1));
         }
     }

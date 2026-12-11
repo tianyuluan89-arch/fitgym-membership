@@ -1,18 +1,50 @@
+using FitGym.Data;
 using FitGym.Models;
 
 namespace FitGym.Services
 {
     public class BookingService : IBookingService
     {
-        private readonly List<Booking> _bookings = new();
-        private readonly List<WorkoutClass> _classes = new();
+        private readonly FitGymDbContext _db;
 
-        public void SeedClass(WorkoutClass c) => _classes.Add(c);
-        public void SeedBooking(Booking b) => _bookings.Add(b);
+        public BookingService(FitGymDbContext db)
+        {
+            _db = db;
+        }
+
+        // Used by the integration tests to place a class in the database.
+        public void SeedClass(WorkoutClass c)
+        {
+            var existing = _db.WorkoutClasses.FirstOrDefault(x => x.Id == c.Id);
+            if (existing == null)
+            {
+                _db.WorkoutClasses.Add(c);
+            }
+            else
+            {
+                existing.TrainerId = c.TrainerId;
+                existing.Name = c.Name;
+                existing.Schedule = c.Schedule;
+                existing.Capacity = c.Capacity;
+                existing.EnrolledCount = c.EnrolledCount;
+            }
+            _db.SaveChanges();
+        }
+
+        public void SeedBooking(Booking b)
+        {
+            if (!_db.Bookings.Any(x => x.Id == b.Id))
+            {
+                // The class is already stored, so only the foreign key is needed here.
+                b.WorkoutClass = null;
+                _db.Bookings.Add(b);
+                _db.SaveChanges();
+            }
+        }
 
         public Booking BookClass(int memberId, int classId)
         {
-            var workoutClass = _classes.FirstOrDefault(c => c.Id == classId);
+            var workoutClass = _db.WorkoutClasses.FirstOrDefault(c => c.Id == classId);
             if (workoutClass == null)
             {
                 throw new InvalidOperationException("CLASS_NOT_FOUND");
@@ -25,19 +57,18 @@ namespace FitGym.Services
             }
 
             // Rule 2: member already has an active booking overlapping the same schedule -> HTTP 409
-            var hasConflict = _bookings.Any(b =>
+            var schedule = workoutClass.Schedule;
+            var hasConflict = _db.Bookings.Any(b =>
                 b.MemberId == memberId &&
                 b.Status == "Booked" &&
                 b.WorkoutClass != null &&
-                b.WorkoutClass.Schedule == workoutClass.Schedule);
+                b.WorkoutClass.Schedule == schedule);
             if (hasConflict)
             {
                 throw new InvalidOperationException("SCHEDULE_CONFLICT");
             }
 
-            // Rule 3: member subscription missing or expired -> HTTP 403 (checked via subscription service)
-            // The controller verifies an active subscription before calling BookClass.
-
+            // Rule 3: member subscription missing or expired -> HTTP 403 (checked by the controller)
             var booking = new Booking
             {
                 MemberId = memberId,
@@ -45,20 +76,23 @@ namespace FitGym.Services
                 BookedAt = DateTime.UtcNow,
                 Status = "Booked"
             };
-            _bookings.Add(booking);
+            _db.Bookings.Add(booking);
             workoutClass.EnrolledCount++;
+            _db.SaveChanges();
             return booking;
         }
 
         public bool CancelBooking(int bookingId)
         {
-            var booking = _bookings.FirstOrDefault(b => b.Id == bookingId);
+            var booking = _db.Bookings.FirstOrDefault(b => b.Id == bookingId);
             if (booking == null || booking.Status != "Booked")
             {
                 return false;
             }
             booking.Status = "Cancelled";
+            _db.SaveChanges();
             return true;
         }
     }
 }
+

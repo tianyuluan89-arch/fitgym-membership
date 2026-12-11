@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using FitGym.Data;
 using FitGym.Models;
 
 namespace FitGym.Controllers
@@ -9,16 +11,21 @@ namespace FitGym.Controllers
     [Authorize]
     public class WorkoutClassesController : ControllerBase
     {
-        private static readonly List<WorkoutClass> _classes = new()
-        {
-            new WorkoutClass { Id = 1, TrainerId = 1, Name = "Morning Yoga", Schedule = DateTime.Now.AddDays(1).Date.AddHours(7), Capacity = 10, EnrolledCount = 0 }
-        };
+        private readonly FitGymDbContext _db;
 
-      
+        public WorkoutClassesController(FitGymDbContext db)
+        {
+            _db = db;
+        }
+
+        /// <summary>
+        /// Get every scheduled class, soonest first.
+        /// GET: api/workout-classes
+        /// </summary>
         [HttpGet]
         public ActionResult<IEnumerable<WorkoutClass>> GetAll()
         {
-            return Ok(_classes);
+            return Ok(_db.WorkoutClasses.AsNoTracking().OrderBy(c => c.Schedule).ToList());
         }
 
         [HttpPost]
@@ -33,7 +40,8 @@ namespace FitGym.Controllers
                 Capacity = request.Capacity,
                 EnrolledCount = 0
             };
-            _classes.Add(workoutClass);
+            _db.WorkoutClasses.Add(workoutClass);
+            _db.SaveChanges();
             return CreatedAtAction(nameof(GetAll), workoutClass);
         }
     }

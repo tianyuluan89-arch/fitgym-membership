@@ -1,7 +1,10 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using FitGym.Data;
 using FitGym.Models;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using FitGym.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -174,19 +177,17 @@ namespace FitGym.Tests
 
     public class IntegrationFixture : WebApplicationFactory<Program>
     {
+        private readonly SqliteConnection _connection = new("DataSource=:memory:");
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            _connection.Open();
             builder.ConfigureServices(services =>
             {
-                services.RemoveAll<IAttendanceService>();
-                services.RemoveAll<IBookingService>();
-                services.RemoveAll<ISubscriptionService>();
-                services.RemoveAll<IPaymentService>();
-
-                services.AddSingleton<IAttendanceService>(new AttendanceService());
-                services.AddSingleton<IBookingService>(new BookingService());
-                services.AddSingleton<ISubscriptionService>(new SubscriptionService());
-                services.AddSingleton<IPaymentService>(new PaymentService());
+                // Replace the file database with one shared in-memory database for the whole fixture
+                services.RemoveAll<DbContextOptions<FitGymDbContext>>();
+                services.RemoveAll<FitGymDbContext>();
+                services.AddDbContext<FitGymDbContext>(options => options.UseSqlite(_connection));
             });
         }
 
@@ -214,6 +215,15 @@ namespace FitGym.Tests
         {
             var tokenService = new TokenService();
             return tokenService.CreateToken(userId, role);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing)
+            {
+                _connection.Dispose();
+            }
         }
     }
 }

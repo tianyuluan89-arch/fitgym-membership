@@ -1,17 +1,30 @@
+using FitGym.Data;
 using FitGym.Models;
 
 namespace FitGym.Services
 {
     public class AttendanceService : IAttendanceService
     {
-        private readonly List<Attendance> _attendance = new();
+        private readonly FitGymDbContext _db;
 
-        public void SeedAttendance(Attendance a) => _attendance.Add(a);
+        public AttendanceService(FitGymDbContext db)
+        {
+            _db = db;
+        }
+
+        public void SeedAttendance(Attendance a)
+        {
+            if (!_db.Attendances.Any(x => x.Id == a.Id))
+            {
+                _db.Attendances.Add(a);
+                _db.SaveChanges();
+            }
+        }
 
         public Attendance CheckIn(int memberId, int classId)
         {
             // Reject duplicate check-in for the same member and class (HTTP 409 mapped by controller)
-            var alreadyCheckedIn = _attendance.Any(a =>
+            var alreadyCheckedIn = _db.Attendances.Any(a =>
                 a.MemberId == memberId &&
                 a.ClassId == classId &&
                 a.Status == "Present");
@@ -27,7 +40,8 @@ namespace FitGym.Services
                 CheckedInAt = DateTime.UtcNow,
                 Status = "Present"
             };
-            _attendance.Add(attendance);
+            _db.Attendances.Add(attendance);
+            _db.SaveChanges();
             return attendance;
         }
     }

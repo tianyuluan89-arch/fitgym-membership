@@ -10,3 +10,8 @@ obj/
 ## OS files
 .DS_Store
 Thumbs.db
+
+## Local SQLite database used by the demo
+*.db
+*.db-shm
+*.db-wal
