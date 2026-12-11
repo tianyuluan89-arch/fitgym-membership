@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
 using FitGym.Data;
 using FitGym.Services;
 
@@ -14,7 +15,46 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
     });
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "FitGym Membership API",
+        Version = "v1",
+        Description = "REST API of the FitGym gym membership system: members, membership plans, "
+                    + "subscriptions, payments, workout classes, bookings and attendance. "
+                    + "Call POST /api/auth/login first, then press Authorize and paste the returned JWT."
+    });
+
+    // The UI needs a bearer input so a reviewer can click through protected endpoints.
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Paste the token from POST /api/auth/login. The 'Bearer' prefix is added automatically."
+    });
+
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
+            },
+            Array.Empty<string>()
+        }
+    });
+
+    // Controller summaries are already written as XML comments; show them in the UI.
+    var xmlPath = Path.Combine(AppContext.BaseDirectory, "FitGym.xml");
+    if (File.Exists(xmlPath))
+    {
+        options.IncludeXmlComments(xmlPath);
+    }
+});
 
 builder.Services.AddDbContext<FitGymDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("FitGym") ?? "Data Source=fitgym.db"));
@@ -55,16 +95,38 @@ using (var scope = app.Services.CreateScope())
     SeedData.EnsureSeeded(db);
 }
 
-if (app.Environment.IsDevelopment())
+// The API description is part of the deliverable, so it is served in every environment,
+// not only in Development: the reviewer runs the project with a plain "dotnet run".
+app.UseSwagger();
+app.UseSwaggerUI(options =>
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
+    options.SwaggerEndpoint("/swagger/v1/swagger.json", "FitGym API v1");
+    options.DocumentTitle = "FitGym Membership API";
+});
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Liveness probe: reports whether the SQLite database answers a query.
+app.MapGet("/health", async (FitGymDbContext db) =>
+{
+    var reachable = await db.Database.CanConnectAsync();
+    var payload = new
+    {
+        status = reachable ? "Healthy" : "Unhealthy",
+        database = reachable ? "reachable" : "unreachable",
+        utc = DateTime.UtcNow
+    };
+
+    return reachable
+        ? Results.Ok(payload)
+        : Results.Json(payload, statusCode: StatusCodes.Status503ServiceUnavailable);
+});
+
+// Opening the host root should land on the API description instead of a 404.
+app.MapGet("/", () => Results.Redirect("/swagger"));
 
 app.Run();
 public partial class Program {}
