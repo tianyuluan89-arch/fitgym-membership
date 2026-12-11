@@ -43,13 +43,26 @@ namespace FitGym.Controllers
         /// Login and return an authentication token (simple credentials check for the course).
         /// POST: api/auth/login
         /// </summary>
+        /// <remarks>
+        /// The token carries the role passed in the request, so every role-based rule in the API
+        /// can be demonstrated: Member (default), Trainer, Receptionist or Admin.
+        /// </remarks>
         [HttpPost("login")]
         [AllowAnonymous]
         public ActionResult<string> Login(LoginRequest request)
         {
+            var knownRoles = new[] { "Member", "Trainer", "Receptionist", "Admin" };
+            var requested = string.IsNullOrWhiteSpace(request.Role) ? "Member" : request.Role.Trim();
+
+            var role = knownRoles.FirstOrDefault(r => r.Equals(requested, StringComparison.OrdinalIgnoreCase));
+            if (role is null)
+            {
+                return BadRequest(new { error = "Unknown role. Use Member, Trainer, Receptionist or Admin." });
+            }
+
             // Simplified login for the course; real password hashing is out of scope
-            var token = _tokenService.CreateToken(request.UserId, "Member");
-            return Ok(new { token });
+            var token = _tokenService.CreateToken(request.UserId, role);
+            return Ok(new { token, role });
         }
     }
 
@@ -64,5 +77,10 @@ namespace FitGym.Controllers
     public class LoginRequest
     {
         public int UserId { get; set; }
+
+        /// <summary>
+        /// Role to put into the token: Member (default), Trainer, Receptionist or Admin.
+        /// </summary>
+        public string? Role { get; set; }
     }
 }

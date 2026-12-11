@@ -36,8 +36,10 @@ dotnet restore
 dotnet run
 ```
 
-The API listens on the port printed in the console; Swagger UI is served at
-`/swagger` while the environment is `Development`.
+The API listens on the port printed in the console. The Swagger UI is served at
+`/swagger` in every environment, and the host root redirects there, so the API can be
+explored right after `dotnet run`. The raw description is at `/swagger/v1/swagger.json`
+(OpenAPI 3.0), with the JWT **Authorize** button already configured.
 
 ## Database
 
@@ -53,17 +55,22 @@ The API stores everything in a SQLite file, so data survives a restart.
 ## Authentication
 
 `POST /api/auth/login` with `{"userId": 1}` returns a token for the `Member` role.
-`POST /api/auth/register` creates a member and returns a token for it. Send it as
+Add a role to get a token for another role: `{"userId": 1, "role": "Admin"}`.
+`POST /api/auth/register` creates a member and returns a token for it. Send the token as
 `Authorization: Bearer <token>`.
 
-Available roles are `Member`, `Trainer`, `Receptionist` and `Admin`.
+Available roles are `Member`, `Trainer`, `Receptionist` and `Admin`. An unknown role is
+rejected with `400`.
 
 ## Endpoints
 
 | Method | Route | Role | Purpose |
 | --- | --- | --- | --- |
+| GET | /health | anonymous | liveness probe, reports whether SQLite answers |
+| GET | /swagger | anonymous | interactive API description |
 | POST | /api/auth/register | anonymous | register a member, return a token |
-| POST | /api/auth/login | anonymous | issue a token for a user id |
+| POST | /api/auth/login | anonymous | issue a token for a user id and role |
+| GET | /api/stats | Admin, Receptionist | counters computed by the database |
 | GET | /api/members | Admin, Receptionist | list members |
 | GET | /api/members/{id} | Admin, Receptionist | read one member |
 | GET | /api/membership-plans | any authenticated user | list membership plans |
@@ -97,13 +104,16 @@ in-memory SQLite database, so it never touches `fitgym.db`.
 
 ## Demo walkthrough
 
-1. `dotnet run`, open `/swagger`.
+1. `dotnet run`, open `/swagger` (the root URL redirects there).
 2. `POST /api/auth/register` with a new email, copy the token, click Authorize.
 3. `GET /api/membership-plans` - two plans come from the database.
 4. `POST /api/subscriptions` for the new member, then `POST /api/payments` - the
    subscription turns `Active`.
 5. `GET /api/workout-classes`, then `POST /api/workout-classes/{id}/book`.
-6. Stop the API, start it again, call `GET /api/workout-classes` - the booking is still
+6. Log in again with `{"userId": 1, "role": "Admin"}`, call `GET /api/stats` - the
+   counters move after every step above; the same call with a `Member` token returns `403`.
+7. `GET /health` - the API reports that the database is reachable.
+8. Stop the API, start it again, call `GET /api/workout-classes` - the booking is still
    there, because it was written to `fitgym.db`.
 
 ## Branching
