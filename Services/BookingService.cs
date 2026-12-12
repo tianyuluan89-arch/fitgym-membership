@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using FitGym.Data;
 using FitGym.Models;
 
@@ -87,6 +88,11 @@ namespace FitGym.Services
             return booking;
         }
 
+        public Booking? GetBooking(int bookingId)
+        {
+            return _db.Bookings.AsNoTracking().FirstOrDefault(b => b.Id == bookingId);
+        }
+
         public bool CancelBooking(int bookingId)
         {
             var booking = _db.Bookings.FirstOrDefault(b => b.Id == bookingId);
@@ -110,4 +116,5 @@ namespace FitGym.Services
         }
     }
 }
+
 
