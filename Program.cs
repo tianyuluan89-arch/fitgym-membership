@@ -88,11 +88,14 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
-// Create the SQLite schema on first run and load the demo data once.
+// Apply the migrations on startup (creating the file database if it is missing)
+// and load the demo data once. Migrate() is idempotent: it only runs the
+// migrations the database has not seen yet, so the schema can be versioned and
+// evolved instead of being recreated from the model every time.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<FitGymDbContext>();
-    db.Database.EnsureCreated();
+    db.Database.Migrate();
     SeedData.EnsureSeeded(db);
 }
 

@@ -47,10 +47,15 @@ explored right after `dotnet run`. The raw description is at `/swagger/v1/swagge
 
 The API stores everything in a SQLite file, so data survives a restart.
 
-- The file is `fitgym.db` in the project directory. It is created on the first start
-  (`EnsureCreated`) and is excluded from git.
+- The file is `fitgym.db` in the project directory and is excluded from git.
+- The schema is created and versioned by EF Core migrations, not by `EnsureCreated`:
+  the app calls `Database.Migrate()` on startup, which applies only the migrations the
+  database has not seen yet and records them in `__EFMigrationsHistory`.
+- `Migrations/` holds the migrations themselves; `InitialCreate` is the baseline that
+  matches the current model. After changing an entity, add another one with
+  `dotnet ef migrations add <Name> --output-dir Migrations` and the next start applies it.
 - The first run also loads the demo data: two trainers, two membership plans, five
-  workout classes and one demo member.
+  workout classes, one demo member and the four demo accounts.
 - To start from an empty database, stop the API, delete `fitgym.db` and run it again.
 - The connection string is `ConnectionStrings:FitGym` in `appsettings.json`.
 
