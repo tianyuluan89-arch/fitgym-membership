@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using FitGym.Data;
 using FitGym.Models;
 
@@ -64,6 +65,11 @@ namespace FitGym.Services
             return subscription;
         }
 
+        public Subscription? GetSubscription(int subscriptionId)
+        {
+            return _db.Subscriptions.AsNoTracking().FirstOrDefault(s => s.Id == subscriptionId);
+        }
+
         public Subscription? GetActiveSubscription(int memberId)
         {
             var now = DateTime.UtcNow;
@@ -91,3 +97,4 @@ namespace FitGym.Services
         }
     }
 }
+

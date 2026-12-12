@@ -1,5 +1,7 @@
 # FitGym Membership API
 
+[![build-and-test](https://github.com/tianyuluan89-arch/fitgym-membership/actions/workflows/ci.yml/badge.svg)](https://github.com/tianyuluan89-arch/fitgym-membership/actions/workflows/ci.yml)
+
 A REST API for a gym: members and their subscriptions, payments, scheduled workout
 classes, bookings and attendance. Built as the SE (Introduction to Software Engineering)
 project for group 972405.
@@ -12,7 +14,7 @@ project for group 972405.
 | Business rules | Services behind interfaces, registered with DI |
 | Persistence | Entity Framework Core 9 on SQLite |
 | Security | JWT bearer tokens with role-based authorization |
-| Tests | xUnit: 19 tests (service rules and API integration) |
+| Tests | xUnit: 23 tests (service rules and API integration), run by GitHub Actions on every push |
 
 ## Project layout
 
@@ -76,11 +78,11 @@ rejected with `400`.
 | GET | /api/membership-plans | anonymous | list membership plans |
 | GET | /api/workout-classes | anonymous | list scheduled classes |
 | POST | /api/workout-classes | Trainer, Admin | schedule a class |
-| POST | /api/subscriptions | Member, Receptionist, Admin | create a pending subscription |
+| POST | /api/subscriptions | Member (own), Receptionist, Admin | create a pending subscription |
 | GET | /api/subscriptions/active/{memberId} | Member, Receptionist | active subscription of a member |
-| POST | /api/payments | Member, Receptionist, Admin | record a payment and activate the subscription |
+| POST | /api/payments | Member (own), Receptionist, Admin | record a payment and activate the subscription |
 | POST | /api/workout-classes/{classId}/book | Member | book a class |
-| DELETE | /api/bookings/{id}/cancel | Member | cancel a booking |
+| DELETE | /api/bookings/{id}/cancel | Member (own), Receptionist, Trainer, Admin | cancel a booking |
 | POST | /api/attendance | Trainer, Admin | check a member in to a class |
 
 ## Business rules
@@ -98,6 +100,9 @@ rejected with `400`.
 9. A payment of zero or less is rejected with `400`.
 10. A subscription whose end date has passed is closed as `Expired` the next time it is
     read, because nothing runs in the background.
+11. A member can only cancel their own booking, subscribe themselves and pay for their
+    own subscription (`403` otherwise); staff can act on behalf of any member. The
+    member id always comes from the token claim, never from the request body.
 
 ## Tests
 
@@ -127,4 +132,5 @@ in-memory SQLite database, so it never touches `fitgym.db`.
 `main` holds released states, `develop` integrates the work and every task gets a
 `feature/LUAN2-xx` branch that is merged back with a merge commit, so the history shows
 where each feature started and where it joined.
+
 

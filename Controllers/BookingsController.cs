@@ -63,6 +63,24 @@ namespace FitGym.Controllers
         [HttpDelete("{id}/cancel")]
         public ActionResult Cancel(int id)
         {
+            var booking = _bookingService.GetBooking(id);
+            if (booking == null)
+            {
+                return NotFound();
+            }
+
+            // A member may only cancel their own booking; staff may cancel any.
+            var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (!int.TryParse(claim, out var callerId))
+            {
+                return Unauthorized(new { error = "The token does not identify a member." });
+            }
+
+            if (User.IsInRole("Member") && booking.MemberId != callerId)
+            {
+                return Forbid();
+            }
+
             var cancelled = _bookingService.CancelBooking(id);
             if (!cancelled)
             {

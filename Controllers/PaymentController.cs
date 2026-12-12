@@ -12,10 +12,12 @@ namespace FitGym.Controllers
     public class PaymentsController : ControllerBase
     {
         private readonly IPaymentService _paymentService;
+        private readonly ISubscriptionService _subscriptionService;
 
-        public PaymentsController(IPaymentService paymentService)
+        public PaymentsController(IPaymentService paymentService, ISubscriptionService subscriptionService)
         {
             _paymentService = paymentService;
+            _subscriptionService = subscriptionService;
         }
 
         /// <summary>
@@ -25,6 +27,22 @@ namespace FitGym.Controllers
         [HttpPost]
         public ActionResult<Payment> Record(PaymentRequest request)
         {
+            // A member may pay only for their own subscription.
+            if (User.IsInRole("Member"))
+            {
+                var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (!int.TryParse(claim, out var callerId))
+                {
+                    return Unauthorized(new { error = "The token does not identify a member." });
+                }
+
+                var subscription = _subscriptionService.GetSubscription(request.SubscriptionId);
+                if (subscription != null && subscription.MemberId != callerId)
+                {
+                    return Forbid();
+                }
+            }
+
             try
             {
                 var payment = _paymentService.RecordPayment(request.SubscriptionId, request.Amount, request.Method);
@@ -53,5 +71,6 @@ namespace FitGym.Controllers
         public string Method { get; set; } = string.Empty;
     }
 }
+
 
 
