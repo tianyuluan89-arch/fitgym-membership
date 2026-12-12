@@ -32,13 +32,17 @@ namespace FitGym.Controllers
             var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             if (!int.TryParse(claim, out var memberId))
             {
-                return Unauthorized(new { error = "The token does not identify a member." });
+                return Problem(detail: "The token does not identify a member.", statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized");
             }
 
             var active = _subscriptionService.GetActiveSubscription(memberId);
             if (active == null)
             {
-                return StatusCode(StatusCodes.Status403Forbidden, new { error = "ACTIVE_SUBSCRIPTION_REQUIRED" });
+                return Problem(
+                    detail: "An active subscription is required to book a class.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Active subscription required",
+                    extensions: new Dictionary<string, object?> { ["code"] = "ACTIVE_SUBSCRIPTION_REQUIRED" });
             }
             try
             {
@@ -49,9 +53,14 @@ namespace FitGym.Controllers
             {
                 return ex.Message switch
                 {
-                    "CLASS_FULL" or "SCHEDULE_CONFLICT" => Conflict(new { error = ex.Message }),
-                    "CLASS_NOT_FOUND" => NotFound(),
-                    _ => BadRequest()
+                    "CLASS_FULL" => Problem(detail: "The class is full.", statusCode: StatusCodes.Status409Conflict, title: "Class full",
+                        extensions: new Dictionary<string, object?> { ["code"] = ex.Message }),
+                    "SCHEDULE_CONFLICT" => Problem(detail: "The member already has a booking at that time.", statusCode: StatusCodes.Status409Conflict, title: "Schedule conflict",
+                        extensions: new Dictionary<string, object?> { ["code"] = ex.Message }),
+                    "CLASS_NOT_FOUND" => Problem(detail: "Workout class not found.", statusCode: StatusCodes.Status404NotFound, title: "Not found",
+                        extensions: new Dictionary<string, object?> { ["code"] = ex.Message }),
+                    _ => Problem(detail: "The booking could not be created.", statusCode: StatusCodes.Status400BadRequest, title: "Invalid booking",
+                        extensions: new Dictionary<string, object?> { ["code"] = ex.Message })
                 };
             }
         }
@@ -73,7 +82,7 @@ namespace FitGym.Controllers
             var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             if (!int.TryParse(claim, out var callerId))
             {
-                return Unauthorized(new { error = "The token does not identify a member." });
+                return Problem(detail: "The token does not identify a member.", statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized");
             }
 
             if (User.IsInRole("Member") && booking.MemberId != callerId)
@@ -90,3 +99,4 @@ namespace FitGym.Controllers
         }
     }
 }
+

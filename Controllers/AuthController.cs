@@ -35,7 +35,7 @@ namespace FitGym.Controllers
             }
             catch (InvalidOperationException ex) when (ex.Message == "DUPLICATE_EMAIL")
             {
-                return Conflict(new { error = "Email is already registered." });
+                return Problem(detail: "Email is already registered.", statusCode: StatusCodes.Status409Conflict, title: "Conflict");
             }
         }
 
@@ -56,7 +56,7 @@ namespace FitGym.Controllers
             var result = _authService.Login(request.Email, request.Password);
             if (result is null)
             {
-                return Unauthorized(new { error = "Invalid email or password." });
+                return Problem(detail: "Invalid email or password.", statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized");
             }
 
             return Ok(new { token = result.Token, role = result.Role });
