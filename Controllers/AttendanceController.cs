@@ -32,11 +32,11 @@ namespace FitGym.Controllers
             }
             catch (InvalidOperationException ex) when (ex.Message == "ALREADY_CHECKED_IN")
             {
-                return Conflict(new { error = "Member is already checked in for this class." });
+                return Problem(detail: "Member is already checked in for this class.", statusCode: StatusCodes.Status409Conflict, title: "Conflict");
             }
             catch (InvalidOperationException ex) when (ex.Message == "CLASS_NOT_FOUND")
             {
-                return NotFound(new { error = "Workout class not found." });
+                return Problem(detail: "Workout class not found.", statusCode: StatusCodes.Status404NotFound, title: "Not found");
             }
         }
     }
@@ -50,5 +50,6 @@ namespace FitGym.Controllers
         public int ClassId { get; set; }
     }
 }
+
 
 

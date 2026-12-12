@@ -34,7 +34,7 @@ namespace FitGym.Controllers
                 var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
                 if (!int.TryParse(claim, out memberId))
                 {
-                    return Unauthorized(new { error = "The token does not identify a member." });
+                    return Problem(detail: "The token does not identify a member.", statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized");
                 }
             }
 
@@ -45,11 +45,11 @@ namespace FitGym.Controllers
             }
             catch (InvalidOperationException ex) when (ex.Message == "MEMBER_NOT_FOUND")
             {
-                return NotFound(new { error = "Member not found." });
+                return Problem(detail: "Member not found.", statusCode: StatusCodes.Status404NotFound, title: "Not found");
             }
             catch (InvalidOperationException ex) when (ex.Message == "PLAN_NOT_FOUND")
             {
-                return NotFound(new { error = "Membership plan not found." });
+                return Problem(detail: "Membership plan not found.", statusCode: StatusCodes.Status404NotFound, title: "Not found");
             }
         }
 
@@ -78,5 +78,6 @@ namespace FitGym.Controllers
         public int PlanId { get; set; }
     }
 }
+
 
 

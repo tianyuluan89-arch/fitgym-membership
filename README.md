@@ -14,7 +14,7 @@ project for group 972405.
 | Business rules | Services behind interfaces, registered with DI |
 | Persistence | Entity Framework Core 9 on SQLite |
 | Security | JWT bearer tokens with role-based authorization |
-| Tests | xUnit: 31 tests (service rules and API integration), run by GitHub Actions on every push |
+| Tests | xUnit: 40 tests (service rules and API integration), run by GitHub Actions on every push |
 
 ## Project layout
 
@@ -106,6 +106,34 @@ rejected with `400`.
 | DELETE | /api/bookings/{id}/cancel | Member (own), Receptionist, Trainer, Admin | cancel a booking |
 | POST | /api/attendance | Trainer, Admin | check a member in to a class |
 
+## Errors
+
+Every failure leaves the API in the same shape: HTTP `application/problem+json`
+(RFC 9457) with `type`, `title`, `status`, `detail`, `instance` and a `traceId` that
+matches the log entry.
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.2",
+  "title": "Unauthorized",
+  "status": 401,
+  "detail": "Invalid email or password.",
+  "instance": "/api/auth/login",
+  "traceId": "0HNQO24ACGUU6:00000001",
+  "error": "Invalid email or password."
+}
+```
+
+- Controllers return `Problem(...)`, automatic model validation returns
+  `ValidationProblemDetails` with an `errors` object, and a status-only result
+  (`404` for an unknown URL, `403` from the JWT handler) gets the same body through
+  `UseStatusCodePages()`.
+- An exception nobody caught is turned into a `500` problem by
+  `Infrastructure/GlobalExceptionHandler.cs` and logged with the request method and
+  path; the exception message is only echoed in Development.
+- `traceId` is the link between a client report and the log line, and `error` repeats
+  `detail` so clients written against the earlier `{"error": "..."}` shape keep working.
+
 ## Business rules
 
 1. A booking is rejected with `409` when the class is full.
@@ -126,6 +154,8 @@ rejected with `400`.
     member id always comes from the token claim, never from the request body.
 12. A login is only accepted when the password matches the stored PBKDF2 hash; the role
     comes from the account row, so naming a role in the request body changes nothing.
+13. Every error, including an unhandled exception, is returned as problem+json with a
+    traceId; see the Errors section.
 
 ## Tests
 
@@ -155,6 +185,7 @@ in-memory SQLite database, so it never touches `fitgym.db`.
 `main` holds released states, `develop` integrates the work and every task gets a
 `feature/LUAN2-xx` branch that is merged back with a merge commit, so the history shows
 where each feature started and where it joined.
+
 
 
 

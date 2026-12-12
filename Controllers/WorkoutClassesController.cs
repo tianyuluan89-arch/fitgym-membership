@@ -38,7 +38,7 @@ namespace FitGym.Controllers
             // check the foreign key fails and the caller sees a 500 instead of a 400.
             if (!_db.Trainers.Any(t => t.Id == request.TrainerId))
             {
-                return BadRequest(new { error = "Trainer not found." });
+                return Problem(detail: "Trainer not found.", statusCode: StatusCodes.Status400BadRequest, title: "Invalid request");
             }
 
             var workoutClass = new WorkoutClass
@@ -70,5 +70,6 @@ namespace FitGym.Controllers
         public int Capacity { get; set; }
     }
 }
+
 
 
