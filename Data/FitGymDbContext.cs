@@ -17,6 +17,7 @@ namespace FitGym.Data
         public DbSet<WorkoutClass> WorkoutClasses => Set<WorkoutClass>();
         public DbSet<Booking> Bookings => Set<Booking>();
         public DbSet<Attendance> Attendances => Set<Attendance>();
+        public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -90,6 +91,17 @@ namespace FitGym.Data
                 entity.HasIndex(b => new { b.MemberId, b.ClassId });
             });
 
+            modelBuilder.Entity<UserAccount>(entity =>
+            {
+                entity.Property(a => a.Email).IsRequired().HasMaxLength(200);
+                entity.HasIndex(a => a.Email).IsUnique();
+                entity.Property(a => a.PasswordHash).IsRequired().HasMaxLength(256);
+                entity.Property(a => a.Role).IsRequired().HasMaxLength(20);
+                entity.HasOne(a => a.Member)
+                    .WithMany()
+                    .HasForeignKey(a => a.MemberId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
             modelBuilder.Entity<Attendance>(entity =>
             {
                 entity.Property(a => a.Status).IsRequired().HasMaxLength(20);
