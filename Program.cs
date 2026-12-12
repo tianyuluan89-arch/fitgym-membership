@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using FitGym.Data;
+using FitGym.Infrastructure;
 using FitGym.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,6 +15,24 @@ builder.Services.AddControllers()
         // Navigation properties form a graph (subscription <-> payments); never walk it twice.
         options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
     });
+// Every error leaves the API in the same RFC 9457 shape: status, title, detail
+// and the trace id. The old "error" field is kept as an extension so existing
+// clients that read it keep working.
+builder.Services.AddProblemDetails(options =>
+{
+    options.CustomizeProblemDetails = context =>
+    {
+        // Problem() leaves these empty, so fill in the request path and a trace id
+        // for every error, whatever produced it.
+        context.ProblemDetails.Instance ??= context.HttpContext.Request.Path;
+        context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
+        if (context.ProblemDetails.Detail is not null)
+        {
+            context.ProblemDetails.Extensions["error"] = context.ProblemDetails.Detail;
+        }
+    };
+});
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -108,6 +127,12 @@ app.UseSwaggerUI(options =>
     options.DocumentTitle = "FitGym Membership API";
 });
 
+// Both must sit before the endpoints they protect: an unhandled exception becomes a
+// 500 problem+json, and a status-only response (404 for an unknown URL, 403 from the
+// JWT handler) gets the same body instead of an empty one.
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -134,5 +159,6 @@ app.MapGet("/", () => Results.Redirect("/swagger"));
 
 app.Run();
 public partial class Program {}
+
 
 

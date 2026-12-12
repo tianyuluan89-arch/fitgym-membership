@@ -33,7 +33,7 @@ namespace FitGym.Controllers
                 var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
                 if (!int.TryParse(claim, out var callerId))
                 {
-                    return Unauthorized(new { error = "The token does not identify a member." });
+                    return Problem(detail: "The token does not identify a member.", statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized");
                 }
 
                 var subscription = _subscriptionService.GetSubscription(request.SubscriptionId);
@@ -50,11 +50,11 @@ namespace FitGym.Controllers
             }
             catch (InvalidOperationException ex) when (ex.Message == "SUBSCRIPTION_NOT_FOUND")
             {
-                return NotFound(new { error = "Subscription not found." });
+                return Problem(detail: "Subscription not found.", statusCode: StatusCodes.Status404NotFound, title: "Not found");
             }
             catch (InvalidOperationException ex) when (ex.Message == "INVALID_AMOUNT")
             {
-                return BadRequest(new { error = "The amount must be greater than zero." });
+                return Problem(detail: "The amount must be greater than zero.", statusCode: StatusCodes.Status400BadRequest, title: "Invalid payment amount");
             }
         }
     }
@@ -71,6 +71,7 @@ namespace FitGym.Controllers
         public string Method { get; set; } = string.Empty;
     }
 }
+
 
 
 
