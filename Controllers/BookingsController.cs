@@ -28,8 +28,13 @@ namespace FitGym.Controllers
         [Authorize(Roles = "Member")]
         public ActionResult<Booking> Book(int classId)
         {
-            // In this course version the member id comes from the route or a fixed value.
-            int memberId = 1;
+            // The member id comes from the token, so a member can only book for themselves.
+            var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (!int.TryParse(claim, out var memberId))
+            {
+                return Unauthorized(new { error = "The token does not identify a member." });
+            }
+
             var active = _subscriptionService.GetActiveSubscription(memberId);
             if (active == null)
             {

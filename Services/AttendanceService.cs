@@ -23,6 +23,12 @@ namespace FitGym.Services
 
         public Attendance CheckIn(int memberId, int classId)
         {
+            // Without this check a wrong class id ends up as a foreign key error and a 500.
+            if (!_db.WorkoutClasses.Any(c => c.Id == classId))
+            {
+                throw new InvalidOperationException("CLASS_NOT_FOUND");
+            }
+
             // Reject duplicate check-in for the same member and class (HTTP 409 mapped by controller)
             var alreadyCheckedIn = _db.Attendances.Any(a =>
                 a.MemberId == memberId &&

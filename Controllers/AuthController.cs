@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FitGym.Models;
@@ -68,9 +69,19 @@ namespace FitGym.Controllers
 
     public class RegisterRequest
     {
+        [Required]
+        [StringLength(100, MinimumLength = 2)]
         public string FullName { get; set; } = string.Empty;
+
+        [Required]
+        [EmailAddress]
+        [StringLength(200)]
         public string Email { get; set; } = string.Empty;
+
+        [Phone]
+        [StringLength(30)]
         public string? Phone { get; set; }
+
         public DateTime DateOfBirth { get; set; }
     }
 
@@ -84,3 +95,4 @@ namespace FitGym.Controllers
         public string? Role { get; set; }
     }
 }
+
