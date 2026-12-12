@@ -1,5 +1,6 @@
 using FitGym.Data;
 using FitGym.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace FitGym.Services
 {
@@ -38,6 +39,28 @@ namespace FitGym.Services
         public IEnumerable<Member> GetAll()
         {
             return _db.Members.OrderBy(m => m.Id).ToList();
+        }
+
+        /// <summary>
+        /// One page of members, ordered by id so the pages are stable between calls.
+        /// Counting first keeps `totalCount` correct even when the page is past the end.
+        /// </summary>
+        public PagedResult<Member> GetPage(int page, int pageSize)
+        {
+            var query = _db.Members.AsNoTracking().OrderBy(m => m.Id);
+            var totalCount = query.Count();
+            var items = query
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToList();
+
+            return new PagedResult<Member>
+            {
+                Items = items,
+                Page = page,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
         }
 
         public Member? GetById(int id)

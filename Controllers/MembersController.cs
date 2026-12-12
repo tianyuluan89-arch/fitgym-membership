@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FitGym.Models;
@@ -18,14 +19,20 @@ namespace FitGym.Controllers
         }
 
         /// <summary>
-        /// Get the list of all members. Admin or Receptionist only.
-        /// GET: api/members
+        /// Get one page of members. Admin or Receptionist only.
+        /// GET: api/members?page=1&amp;pageSize=20
         /// </summary>
+        /// <remarks>
+        /// page starts at 1, pageSize is limited to 100 so a single call cannot pull the
+        /// whole table. The response carries totalCount, totalPages, hasNext and hasPrevious.
+        /// </remarks>
         [HttpGet]
         [Authorize(Roles = "Admin,Receptionist")]
-        public ActionResult<IEnumerable<Member>> GetAll()
+        public ActionResult<PagedResult<Member>> GetAll(
+            [FromQuery, Range(1, int.MaxValue)] int page = 1,
+            [FromQuery, Range(1, 100)] int pageSize = 20)
         {
-            return Ok(_memberService.GetAll());
+            return Ok(_memberService.GetPage(page, pageSize));
         }
 
         /// <summary>
@@ -44,4 +51,5 @@ namespace FitGym.Controllers
         }
     }
 }
+
 

@@ -20,14 +20,34 @@ namespace FitGym.Controllers
         }
 
         /// <summary>
-        /// Get every scheduled class, soonest first.
-        /// GET: api/workout-classes
+        /// Get one page of scheduled classes, soonest first.
+        /// GET: api/workout-classes?page=1&amp;pageSize=20
         /// </summary>
+        /// <remarks>
+        /// page starts at 1, pageSize is limited to 100. The response carries totalCount,
+        /// totalPages, hasNext and hasPrevious, so the caller never has to fetch everything
+        /// to find out how many classes exist.
+        /// </remarks>
         [HttpGet]
         [AllowAnonymous]
-        public ActionResult<IEnumerable<WorkoutClass>> GetAll()
+        public ActionResult<PagedResult<WorkoutClass>> GetAll(
+            [FromQuery, Range(1, int.MaxValue)] int page = 1,
+            [FromQuery, Range(1, 100)] int pageSize = 20)
         {
-            return Ok(_db.WorkoutClasses.AsNoTracking().OrderBy(c => c.Schedule).ToList());
+            var query = _db.WorkoutClasses.AsNoTracking().OrderBy(c => c.Schedule).ThenBy(c => c.Id);
+            var totalCount = query.Count();
+            var items = query
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToList();
+
+            return Ok(new PagedResult<WorkoutClass>
+            {
+                Items = items,
+                Page = page,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            });
         }
 
         [HttpPost]
@@ -70,6 +90,7 @@ namespace FitGym.Controllers
         public int Capacity { get; set; }
     }
 }
+
 
 
 
