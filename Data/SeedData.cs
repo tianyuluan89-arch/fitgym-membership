@@ -10,6 +10,57 @@ namespace FitGym.Data
     {
         public static void EnsureSeeded(FitGymDbContext db)
         {
+            EnsureDemoData(db);
+            EnsureAccounts(db);
+        }
+
+        /// <summary>
+        /// Demo credentials for the course. Passwords are hashed before they are stored;
+        /// these four accounts cover every role the API uses.
+        /// </summary>
+        private static void EnsureAccounts(FitGymDbContext db)
+        {
+            if (db.UserAccounts.Any())
+            {
+                return;
+            }
+
+            db.UserAccounts.AddRange(
+                new UserAccount
+                {
+                    Id = 1,
+                    Email = "demo@fitgym.local",
+                    PasswordHash = Services.PasswordHasher.Hash("Demo1234!"),
+                    Role = "Member",
+                    MemberId = 1
+                },
+                new UserAccount
+                {
+                    Id = 2,
+                    Email = "reception@fitgym.local",
+                    PasswordHash = Services.PasswordHasher.Hash("Reception1234!"),
+                    Role = "Receptionist"
+                },
+                new UserAccount
+                {
+                    Id = 3,
+                    Email = "trainer@fitgym.local",
+                    PasswordHash = Services.PasswordHasher.Hash("Trainer1234!"),
+                    Role = "Trainer"
+                },
+                new UserAccount
+                {
+                    Id = 4,
+                    Email = "admin@fitgym.local",
+                    PasswordHash = Services.PasswordHasher.Hash("Admin1234!"),
+                    Role = "Admin"
+                });
+
+            db.SaveChanges();
+        }
+
+        private static void EnsureDemoData(FitGymDbContext db)
+        {
             if (db.Trainers.Any())
             {
                 return;

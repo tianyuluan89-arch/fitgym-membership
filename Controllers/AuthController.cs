@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using FitGym.Models;
 using FitGym.Services;
 
 namespace FitGym.Controllers
@@ -10,28 +9,28 @@ namespace FitGym.Controllers
     [Route("api/[controller]")]
     public class AuthController : ControllerBase
     {
-        private readonly IMemberService _memberService;
-        private readonly ITokenService _tokenService;
+        private readonly IAuthService _authService;
 
-        public AuthController(IMemberService memberService, ITokenService tokenService)
+        public AuthController(IAuthService authService)
         {
-            _memberService = memberService;
-            _tokenService = tokenService;
+            _authService = authService;
         }
 
         /// <summary>
         /// Register a new member and return an authentication token.
         /// POST: api/auth/register
         /// </summary>
+        /// <remarks>
+        /// The password is stored as a PBKDF2 hash, never in plain text.
+        /// </remarks>
         [HttpPost("register")]
         [AllowAnonymous]
         public ActionResult<string> Register(RegisterRequest request)
         {
             try
             {
-                var member = _memberService.RegisterMember(
-                    request.FullName, request.Email, request.Phone, request.DateOfBirth);
-                var token = _tokenService.CreateToken(member.Id, "Member");
+                var token = _authService.Register(
+                    request.FullName, request.Email, request.Password, request.Phone, request.DateOfBirth);
                 return Ok(new { token });
             }
             catch (InvalidOperationException ex) when (ex.Message == "DUPLICATE_EMAIL")
@@ -41,29 +40,26 @@ namespace FitGym.Controllers
         }
 
         /// <summary>
-        /// Login and return an authentication token (simple credentials check for the course).
+        /// Login with an email and a password and return a token.
         /// POST: api/auth/login
         /// </summary>
         /// <remarks>
-        /// The token carries the role passed in the request, so every role-based rule in the API
-        /// can be demonstrated: Member (default), Trainer, Receptionist or Admin.
+        /// Seeded demo accounts: demo@fitgym.local / Demo1234! (Member),
+        /// reception@fitgym.local / Reception1234!, trainer@fitgym.local / Trainer1234!,
+        /// admin@fitgym.local / Admin1234!. A wrong password and an unknown email get the
+        /// same 401 answer.
         /// </remarks>
         [HttpPost("login")]
         [AllowAnonymous]
         public ActionResult<string> Login(LoginRequest request)
         {
-            var knownRoles = new[] { "Member", "Trainer", "Receptionist", "Admin" };
-            var requested = string.IsNullOrWhiteSpace(request.Role) ? "Member" : request.Role.Trim();
-
-            var role = knownRoles.FirstOrDefault(r => r.Equals(requested, StringComparison.OrdinalIgnoreCase));
-            if (role is null)
+            var result = _authService.Login(request.Email, request.Password);
+            if (result is null)
             {
-                return BadRequest(new { error = "Unknown role. Use Member, Trainer, Receptionist or Admin." });
+                return Unauthorized(new { error = "Invalid email or password." });
             }
 
-            // Simplified login for the course; real password hashing is out of scope
-            var token = _tokenService.CreateToken(request.UserId, role);
-            return Ok(new { token, role });
+            return Ok(new { token = result.Token, role = result.Role });
         }
     }
 
@@ -78,6 +74,10 @@ namespace FitGym.Controllers
         [StringLength(200)]
         public string Email { get; set; } = string.Empty;
 
+        [Required]
+        [StringLength(72, MinimumLength = 8, ErrorMessage = "The password must be 8 to 72 characters long.")]
+        public string Password { get; set; } = string.Empty;
+
         [Phone]
         [StringLength(30)]
         public string? Phone { get; set; }
@@ -87,12 +87,11 @@ namespace FitGym.Controllers
 
     public class LoginRequest
     {
-        public int UserId { get; set; }
+        [Required]
+        [EmailAddress]
+        public string Email { get; set; } = string.Empty;
 
-        /// <summary>
-        /// Role to put into the token: Member (default), Trainer, Receptionist or Admin.
-        /// </summary>
-        public string? Role { get; set; }
+        [Required]
+        public string Password { get; set; } = string.Empty;
     }
 }
-
