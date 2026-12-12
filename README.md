@@ -14,7 +14,7 @@ project for group 972405.
 | Business rules | Services behind interfaces, registered with DI |
 | Persistence | Entity Framework Core 9 on SQLite |
 | Security | JWT bearer tokens with role-based authorization |
-| Tests | xUnit: 40 tests (service rules and API integration), run by GitHub Actions on every push |
+| Tests | xUnit: 47 tests (service rules and API integration), run by GitHub Actions on every push |
 
 ## Project layout
 
@@ -94,10 +94,10 @@ rejected with `400`.
 | POST | /api/auth/register | anonymous | register a member, return a token |
 | POST | /api/auth/login | anonymous | check the password hash and issue a token |
 | GET | /api/stats | Admin, Receptionist | counters computed by the database |
-| GET | /api/members | Admin, Receptionist | list members |
+| GET | /api/members | Admin, Receptionist | one page of members (page, pageSize) |
 | GET | /api/members/{id} | Admin, Receptionist | read one member |
 | GET | /api/membership-plans | anonymous | list membership plans |
-| GET | /api/workout-classes | anonymous | list scheduled classes |
+| GET | /api/workout-classes | anonymous | one page of classes (page, pageSize) |
 | POST | /api/workout-classes | Trainer, Admin | schedule a class |
 | POST | /api/subscriptions | Member (own), Receptionist, Admin | create a pending subscription |
 | GET | /api/subscriptions/active/{memberId} | Member, Receptionist | active subscription of a member |
@@ -106,6 +106,29 @@ rejected with `400`.
 | DELETE | /api/bookings/{id}/cancel | Member (own), Receptionist, Trainer, Admin | cancel a booking |
 | POST | /api/attendance | Trainer, Admin | check a member in to a class |
 
+## Pagination
+
+The two list endpoints return a page, not the whole table:
+`GET /api/members?page=1&pageSize=20` and `GET /api/workout-classes?page=1&pageSize=20`.
+
+```json
+{
+  "items": [ ... ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 5,
+  "totalPages": 1,
+  "hasNext": false,
+  "hasPrevious": false
+}
+```
+
+- `page` starts at 1, `pageSize` is capped at 100; anything outside the range is rejected
+  with `400` problem+json by the `[Range]` attributes, so one call cannot pull the table.
+- The total is counted before the page is taken, so `totalCount` stays correct when the
+  requested page is past the end (an empty `items` with `hasNext: false`).
+- Rows are ordered by a stable key (`Member.Id`, `WorkoutClass.Schedule` then `Id`) so
+  page 1 and page 2 never share a row.
 ## Errors
 
 Every failure leaves the API in the same shape: HTTP `application/problem+json`
@@ -185,6 +208,7 @@ in-memory SQLite database, so it never touches `fitgym.db`.
 `main` holds released states, `develop` integrates the work and every task gets a
 `feature/LUAN2-xx` branch that is merged back with a merge commit, so the history shows
 where each feature started and where it joined.
+
 
 
 
