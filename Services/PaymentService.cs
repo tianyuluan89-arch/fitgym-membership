@@ -38,6 +38,11 @@ namespace FitGym.Services
 
         public Payment RecordPayment(int subscriptionId, decimal amount, string method)
         {
+            if (amount <= 0)
+            {
+                throw new InvalidOperationException("INVALID_AMOUNT");
+            }
+
             var subscription = _db.Subscriptions.FirstOrDefault(s => s.Id == subscriptionId);
             if (subscription == null)
             {

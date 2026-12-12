@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,7 @@ namespace FitGym.Controllers
         /// GET: api/workout-classes
         /// </summary>
         [HttpGet]
+        [AllowAnonymous]
         public ActionResult<IEnumerable<WorkoutClass>> GetAll()
         {
             return Ok(_db.WorkoutClasses.AsNoTracking().OrderBy(c => c.Schedule).ToList());
@@ -32,6 +34,13 @@ namespace FitGym.Controllers
         [Authorize(Roles = "Trainer,Admin")]
         public ActionResult<WorkoutClass> Create(CreateClassRequest request)
         {
+            // A class cannot be attached to a trainer that does not exist; without this
+            // check the foreign key fails and the caller sees a 500 instead of a 400.
+            if (!_db.Trainers.Any(t => t.Id == request.TrainerId))
+            {
+                return BadRequest(new { error = "Trainer not found." });
+            }
+
             var workoutClass = new WorkoutClass
             {
                 TrainerId = request.TrainerId,
@@ -48,10 +57,18 @@ namespace FitGym.Controllers
 
     public class CreateClassRequest
     {
+        [Range(1, int.MaxValue, ErrorMessage = "TrainerId must be a positive id.")]
         public int TrainerId { get; set; }
+
+        [Required]
+        [StringLength(100, MinimumLength = 2)]
         public string Name { get; set; } = string.Empty;
+
         public DateTime Schedule { get; set; }
+
+        [Range(1, 200, ErrorMessage = "Capacity must be between 1 and 200.")]
         public int Capacity { get; set; }
     }
 }
+
 

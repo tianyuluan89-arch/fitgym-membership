@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FitGym.Models;
@@ -22,11 +23,22 @@ namespace FitGym.Controllers
         /// POST: api/subscriptions
         /// </summary>
         [HttpPost]
-        [Authorize(Roles = "Member,Receptionist")]
+        [Authorize(Roles = "Member,Receptionist,Admin")]
         public ActionResult<Subscription> Create(CreateSubscriptionRequest request)
         {
-            var subscription = _subscriptionService.CreateSubscription(request.MemberId, request.PlanId);
-            return CreatedAtAction(nameof(GetActive), new { memberId = request.MemberId }, subscription);
+            try
+            {
+                var subscription = _subscriptionService.CreateSubscription(request.MemberId, request.PlanId);
+                return CreatedAtAction(nameof(GetActive), new { memberId = request.MemberId }, subscription);
+            }
+            catch (InvalidOperationException ex) when (ex.Message == "MEMBER_NOT_FOUND")
+            {
+                return NotFound(new { error = "Member not found." });
+            }
+            catch (InvalidOperationException ex) when (ex.Message == "PLAN_NOT_FOUND")
+            {
+                return NotFound(new { error = "Membership plan not found." });
+            }
         }
 
         /// <summary>
@@ -47,7 +59,12 @@ namespace FitGym.Controllers
 
     public class CreateSubscriptionRequest
     {
+        [Range(1, int.MaxValue, ErrorMessage = "MemberId must be a positive id.")]
         public int MemberId { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "PlanId must be a positive id.")]
         public int PlanId { get; set; }
     }
 }
+
+

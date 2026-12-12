@@ -44,6 +44,10 @@ namespace FitGym.Services
 
         public Booking BookClass(int memberId, int classId)
         {
+            // The capacity check and the counter update must not interleave with another
+            // booking for the same class, otherwise two members can take the last seat.
+            using var transaction = _db.Database.BeginTransaction();
+
             var workoutClass = _db.WorkoutClasses.FirstOrDefault(c => c.Id == classId);
             if (workoutClass == null)
             {
@@ -79,6 +83,7 @@ namespace FitGym.Services
             _db.Bookings.Add(booking);
             workoutClass.EnrolledCount++;
             _db.SaveChanges();
+            transaction.Commit();
             return booking;
         }
 
@@ -89,7 +94,17 @@ namespace FitGym.Services
             {
                 return false;
             }
+
             booking.Status = "Cancelled";
+
+            // A cancelled booking frees the seat it occupied; without this the class
+            // stays "full" forever after a single cancellation.
+            var workoutClass = _db.WorkoutClasses.FirstOrDefault(c => c.Id == booking.ClassId);
+            if (workoutClass != null && workoutClass.EnrolledCount > 0)
+            {
+                workoutClass.EnrolledCount--;
+            }
+
             _db.SaveChanges();
             return true;
         }
