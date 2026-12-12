@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FitGym.Models;
@@ -7,7 +8,7 @@ namespace FitGym.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize(Roles = "Trainer")]
+    [Authorize(Roles = "Trainer,Admin")]
     public class AttendanceController : ControllerBase
     {
         private readonly IAttendanceService _attendanceService;
@@ -33,12 +34,21 @@ namespace FitGym.Controllers
             {
                 return Conflict(new { error = "Member is already checked in for this class." });
             }
+            catch (InvalidOperationException ex) when (ex.Message == "CLASS_NOT_FOUND")
+            {
+                return NotFound(new { error = "Workout class not found." });
+            }
         }
     }
 
     public class CheckInRequest
     {
+        [Range(1, int.MaxValue, ErrorMessage = "MemberId must be a positive id.")]
         public int MemberId { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "ClassId must be a positive id.")]
         public int ClassId { get; set; }
     }
 }
+
+

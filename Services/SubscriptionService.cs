@@ -39,15 +39,24 @@ namespace FitGym.Services
 
         public Subscription CreateSubscription(int memberId, int planId)
         {
-            var plan = _db.MembershipPlans.FirstOrDefault(p => p.Id == planId);
-            var months = plan?.DurationMonths ?? 1;
+            if (!_db.Members.Any(m => m.Id == memberId))
+            {
+                throw new InvalidOperationException("MEMBER_NOT_FOUND");
+            }
 
+            var plan = _db.MembershipPlans.FirstOrDefault(p => p.Id == planId);
+            if (plan == null)
+            {
+                throw new InvalidOperationException("PLAN_NOT_FOUND");
+            }
+
+            var now = DateTime.UtcNow;
             var subscription = new Subscription
             {
                 MemberId = memberId,
                 PlanId = planId,
-                StartDate = DateTime.UtcNow,
-                EndDate = DateTime.UtcNow.AddMonths(months),
+                StartDate = now,
+                EndDate = now.AddMonths(plan.DurationMonths),
                 Status = "Pending"
             };
             _db.Subscriptions.Add(subscription);
@@ -58,6 +67,23 @@ namespace FitGym.Services
         public Subscription? GetActiveSubscription(int memberId)
         {
             var now = DateTime.UtcNow;
+
+            // Nothing runs in the background here, so expired subscriptions are closed
+            // the first time somebody asks about them. This keeps the stored status
+            // truthful instead of leaving rows "Active" months after their end date.
+            var overdue = _db.Subscriptions
+                .Where(s => s.MemberId == memberId && s.Status == "Active" && s.EndDate <= now)
+                .ToList();
+
+            if (overdue.Count > 0)
+            {
+                foreach (var expired in overdue)
+                {
+                    expired.Status = "Expired";
+                }
+                _db.SaveChanges();
+            }
+
             return _db.Subscriptions.FirstOrDefault(s =>
                 s.MemberId == memberId &&
                 s.Status == "Active" &&

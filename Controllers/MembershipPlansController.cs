@@ -22,7 +22,7 @@ namespace FitGym.Controllers
         /// GET: api/membership-plans
         /// </summary>
         [HttpGet]
-        [Authorize]
+        [AllowAnonymous]
         public ActionResult<IEnumerable<MembershipPlan>> GetAll()
         {
             return Ok(_db.MembershipPlans.AsNoTracking().OrderBy(p => p.Id).ToList());

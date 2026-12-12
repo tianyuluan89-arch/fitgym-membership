@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FitGym.Models;
@@ -7,7 +8,7 @@ namespace FitGym.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize(Roles = "Receptionist,Member")]
+    [Authorize(Roles = "Receptionist,Member,Admin")]
     public class PaymentsController : ControllerBase
     {
         private readonly IPaymentService _paymentService;
@@ -33,13 +34,24 @@ namespace FitGym.Controllers
             {
                 return NotFound(new { error = "Subscription not found." });
             }
+            catch (InvalidOperationException ex) when (ex.Message == "INVALID_AMOUNT")
+            {
+                return BadRequest(new { error = "The amount must be greater than zero." });
+            }
         }
     }
 
     public class PaymentRequest
     {
+        [Range(1, int.MaxValue, ErrorMessage = "SubscriptionId must be a positive id.")]
         public int SubscriptionId { get; set; }
+
         public decimal Amount { get; set; }
+
+        [Required]
+        [StringLength(30)]
         public string Method { get; set; } = string.Empty;
     }
 }
+
+
