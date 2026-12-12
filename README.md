@@ -12,7 +12,7 @@ project for group 972405.
 | Business rules | Services behind interfaces, registered with DI |
 | Persistence | Entity Framework Core 9 on SQLite |
 | Security | JWT bearer tokens with role-based authorization |
-| Tests | xUnit: 5 unit tests and 5 integration tests |
+| Tests | xUnit: 19 tests (service rules and API integration) |
 
 ## Project layout
 
@@ -73,15 +73,15 @@ rejected with `400`.
 | GET | /api/stats | Admin, Receptionist | counters computed by the database |
 | GET | /api/members | Admin, Receptionist | list members |
 | GET | /api/members/{id} | Admin, Receptionist | read one member |
-| GET | /api/membership-plans | any authenticated user | list membership plans |
-| GET | /api/workout-classes | any authenticated user | list scheduled classes |
+| GET | /api/membership-plans | anonymous | list membership plans |
+| GET | /api/workout-classes | anonymous | list scheduled classes |
 | POST | /api/workout-classes | Trainer, Admin | schedule a class |
-| POST | /api/subscriptions | any authenticated user | create a pending subscription |
+| POST | /api/subscriptions | Member, Receptionist, Admin | create a pending subscription |
 | GET | /api/subscriptions/active/{memberId} | Member, Receptionist | active subscription of a member |
-| POST | /api/payments | Member, Receptionist | record a payment and activate the subscription |
+| POST | /api/payments | Member, Receptionist, Admin | record a payment and activate the subscription |
 | POST | /api/workout-classes/{classId}/book | Member | book a class |
 | DELETE | /api/bookings/{id}/cancel | Member | cancel a booking |
-| POST | /api/attendance | Trainer | check a member in to a class |
+| POST | /api/attendance | Trainer, Admin | check a member in to a class |
 
 ## Business rules
 
@@ -92,6 +92,12 @@ rejected with `400`.
 4. A subscription becomes `Active` only after a payment is recorded.
 5. A member cannot check in twice to the same class (`409`).
 6. Email addresses are unique (`409` on a second registration with the same address).
+7. Cancelling a booking returns the seat to the class, so the counter never drifts.
+8. A subscription or a class that does not exist is reported with `404` instead of a
+   database error.
+9. A payment of zero or less is rejected with `400`.
+10. A subscription whose end date has passed is closed as `Expired` the next time it is
+    read, because nothing runs in the background.
 
 ## Tests
 
@@ -121,3 +127,4 @@ in-memory SQLite database, so it never touches `fitgym.db`.
 `main` holds released states, `develop` integrates the work and every task gets a
 `feature/LUAN2-xx` branch that is merged back with a merge commit, so the history shows
 where each feature started and where it joined.
+
