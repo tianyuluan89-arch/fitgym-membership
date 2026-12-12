@@ -65,6 +65,7 @@ builder.Services.AddScoped<IBookingService, BookingService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
 
 // JWT authentication configuration
 builder.Services.AddAuthentication("Bearer")
@@ -130,4 +131,5 @@ app.MapGet("/", () => Results.Redirect("/swagger"));
 
 app.Run();
 public partial class Program {}
+
 

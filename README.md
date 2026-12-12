@@ -14,7 +14,7 @@ project for group 972405.
 | Business rules | Services behind interfaces, registered with DI |
 | Persistence | Entity Framework Core 9 on SQLite |
 | Security | JWT bearer tokens with role-based authorization |
-| Tests | xUnit: 23 tests (service rules and API integration), run by GitHub Actions on every push |
+| Tests | xUnit: 31 tests (service rules and API integration), run by GitHub Actions on every push |
 
 ## Project layout
 
@@ -56,10 +56,26 @@ The API stores everything in a SQLite file, so data survives a restart.
 
 ## Authentication
 
-`POST /api/auth/login` with `{"userId": 1}` returns a token for the `Member` role.
-Add a role to get a token for another role: `{"userId": 1, "role": "Admin"}`.
-`POST /api/auth/register` creates a member and returns a token for it. Send the token as
+`POST /api/auth/register` takes a name, an email and a password, creates the member and
+returns a token for it.
+`POST /api/auth/login` with `{"email": "demo@fitgym.local", "password": "Demo1234!"}`
+returns a token and the role behind that account. Send the token as
 `Authorization: Bearer <token>`.
+
+Passwords are never stored as text: the account table keeps a PBKDF2-SHA256 hash
+(100 000 iterations, 16-byte random salt) and the comparison is constant-time, so two
+registrations with the same password get different hashes. The role comes from the stored
+account, not from the request, and a wrong password and an unknown email get the same
+`401` answer so the endpoint does not reveal which addresses exist.
+
+Seeded accounts (development only):
+
+| Email | Password | Role |
+| --- | --- | --- |
+| demo@fitgym.local | Demo1234! | Member (member 1) |
+| reception@fitgym.local | Reception1234! | Receptionist |
+| trainer@fitgym.local | Trainer1234! | Trainer |
+| admin@fitgym.local | Admin1234! | Admin |
 
 Available roles are `Member`, `Trainer`, `Receptionist` and `Admin`. An unknown role is
 rejected with `400`.
@@ -71,7 +87,7 @@ rejected with `400`.
 | GET | /health | anonymous | liveness probe, reports whether SQLite answers |
 | GET | /swagger | anonymous | interactive API description |
 | POST | /api/auth/register | anonymous | register a member, return a token |
-| POST | /api/auth/login | anonymous | issue a token for a user id and role |
+| POST | /api/auth/login | anonymous | check the password hash and issue a token |
 | GET | /api/stats | Admin, Receptionist | counters computed by the database |
 | GET | /api/members | Admin, Receptionist | list members |
 | GET | /api/members/{id} | Admin, Receptionist | read one member |
@@ -103,6 +119,8 @@ rejected with `400`.
 11. A member can only cancel their own booking, subscribe themselves and pay for their
     own subscription (`403` otherwise); staff can act on behalf of any member. The
     member id always comes from the token claim, never from the request body.
+12. A login is only accepted when the password matches the stored PBKDF2 hash; the role
+    comes from the account row, so naming a role in the request body changes nothing.
 
 ## Tests
 
@@ -116,12 +134,12 @@ in-memory SQLite database, so it never touches `fitgym.db`.
 ## Demo walkthrough
 
 1. `dotnet run`, open `/swagger` (the root URL redirects there).
-2. `POST /api/auth/register` with a new email, copy the token, click Authorize.
+2. `POST /api/auth/login` as `demo@fitgym.local` / `Demo1234!`, copy the token, click Authorize.
 3. `GET /api/membership-plans` - two plans come from the database.
 4. `POST /api/subscriptions` for the new member, then `POST /api/payments` - the
    subscription turns `Active`.
 5. `GET /api/workout-classes`, then `POST /api/workout-classes/{id}/book`.
-6. Log in again with `{"userId": 1, "role": "Admin"}`, call `GET /api/stats` - the
+6. Log in again as `admin@fitgym.local`, call `GET /api/stats` - the
    counters move after every step above; the same call with a `Member` token returns `403`.
 7. `GET /health` - the API reports that the database is reachable.
 8. Stop the API, start it again, call `GET /api/workout-classes` - the booking is still
@@ -132,5 +150,6 @@ in-memory SQLite database, so it never touches `fitgym.db`.
 `main` holds released states, `develop` integrates the work and every task gets a
 `feature/LUAN2-xx` branch that is merged back with a merge commit, so the history shows
 where each feature started and where it joined.
+
 
 
