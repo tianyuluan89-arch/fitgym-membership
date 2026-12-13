@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using FitGym.Data;
 using FitGym.Models;
 
@@ -7,10 +8,12 @@ namespace FitGym.Services
     public class BookingService : IBookingService
     {
         private readonly FitGymDbContext _db;
+        private readonly ILogger<BookingService> _logger;
 
-        public BookingService(FitGymDbContext db)
+        public BookingService(FitGymDbContext db, ILogger<BookingService>? logger = null)
         {
             _db = db;
+            _logger = logger ?? NullLogger<BookingService>.Instance;
         }
 
         // Used by the integration tests to place a class in the database.
@@ -85,6 +88,10 @@ namespace FitGym.Services
             workoutClass.EnrolledCount++;
             _db.SaveChanges();
             transaction.Commit();
+
+            _logger.LogInformation(
+                "Booking {BookingId} created: member {MemberId} took a seat in class {ClassId}",
+                booking.Id, memberId, classId);
             return booking;
         }
 
@@ -112,6 +119,9 @@ namespace FitGym.Services
             }
 
             _db.SaveChanges();
+            _logger.LogInformation(
+                "Booking {BookingId} cancelled: the seat in class {ClassId} is free again",
+                booking.Id, booking.ClassId);
             return true;
         }
     }

@@ -1,16 +1,19 @@
 using FitGym.Data;
 using FitGym.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FitGym.Services
 {
     public class PaymentService : IPaymentService
     {
         private readonly FitGymDbContext _db;
+        private readonly ILogger<PaymentService> _logger;
 
-        public PaymentService(FitGymDbContext db)
+        public PaymentService(FitGymDbContext db, ILogger<PaymentService>? logger = null)
         {
             _db = db;
+            _logger = logger ?? NullLogger<PaymentService>.Instance;
         }
 
         public void SeedSubscription(Subscription s)
@@ -61,6 +64,10 @@ namespace FitGym.Services
             _db.Payments.Add(payment);
             subscription.Status = "Active";
             _db.SaveChanges();
+
+            _logger.LogInformation(
+                "Payment {PaymentId} of {Amount} {Method} recorded for subscription {SubscriptionId}; the subscription is now Active",
+                payment.Id, amount, method, subscriptionId);
             return payment;
         }
     }
