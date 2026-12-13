@@ -8,6 +8,7 @@ data looks like, and why each decision was taken.
 | --- | --- |
 | [architecture.md](architecture.md) | layers, request pipeline, entity diagram, where each rule lives |
 | [adr/](adr/) | one page per decision, with the alternative that was rejected |
+| [review.md](review.md) | the repository checked against the five parts of the assignment, with the evidence for each |
 | [../README.md](../README.md) | how to run it, the endpoint table and the business rules |
 
 ## Reading order for a new developer
