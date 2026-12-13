@@ -1,15 +1,18 @@
 using FitGym.Data;
 using FitGym.Models;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FitGym.Services
 {
     public class AttendanceService : IAttendanceService
     {
         private readonly FitGymDbContext _db;
+        private readonly ILogger<AttendanceService> _logger;
 
-        public AttendanceService(FitGymDbContext db)
+        public AttendanceService(FitGymDbContext db, ILogger<AttendanceService>? logger = null)
         {
             _db = db;
+            _logger = logger ?? NullLogger<AttendanceService>.Instance;
         }
 
         public void SeedAttendance(Attendance a)
@@ -48,6 +51,10 @@ namespace FitGym.Services
             };
             _db.Attendances.Add(attendance);
             _db.SaveChanges();
+
+            _logger.LogInformation(
+                "Member {MemberId} checked in to class {ClassId} (attendance {AttendanceId})",
+                memberId, classId, attendance.Id);
             return attendance;
         }
     }

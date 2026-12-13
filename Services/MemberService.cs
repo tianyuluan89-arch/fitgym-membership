@@ -1,16 +1,21 @@
 using FitGym.Data;
 using FitGym.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FitGym.Services
 {
     public class MemberService : IMemberService
     {
         private readonly FitGymDbContext _db;
+        private readonly ILogger<MemberService> _logger;
 
-        public MemberService(FitGymDbContext db)
+        // The logger is optional so the service tests can keep constructing the class
+        // with a database only; the DI container always supplies the real one.
+        public MemberService(FitGymDbContext db, ILogger<MemberService>? logger = null)
         {
             _db = db;
+            _logger = logger ?? NullLogger<MemberService>.Instance;
         }
 
         public Member RegisterMember(string fullName, string email, string? phone, DateTime dateOfBirth)
@@ -33,6 +38,9 @@ namespace FitGym.Services
             };
             _db.Members.Add(member);
             _db.SaveChanges();
+
+            // Structured arguments, so the id can be searched in the log later.
+            _logger.LogInformation("Member {MemberId} registered with email {Email}", member.Id, member.Email);
             return member;
         }
 
@@ -69,3 +77,4 @@ namespace FitGym.Services
         }
     }
 }
+

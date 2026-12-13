@@ -14,7 +14,7 @@ project for group 972405.
 | Business rules | Services behind interfaces, registered with DI |
 | Persistence | Entity Framework Core 9 on SQLite |
 | Security | JWT bearer tokens with role-based authorization |
-| Tests | xUnit: 47 tests (service rules and API integration), run by GitHub Actions on every push |
+| Tests | xUnit: 53 tests (service rules and API integration), run by GitHub Actions on every push |
 
 ## Project layout
 
@@ -106,6 +106,33 @@ rejected with `400`.
 | DELETE | /api/bookings/{id}/cancel | Member (own), Receptionist, Trainer, Admin | cancel a booking |
 | POST | /api/attendance | Trainer, Admin | check a member in to a class |
 
+## Logging
+
+Two layers, both structured (`ILogger` templates with named arguments, so the values are
+searchable fields rather than a concatenated string):
+
+- `Infrastructure/RequestLoggingMiddleware.cs` writes one line per request, including the
+  ones that end in 401/403, because it is registered first in the pipeline:
+
+  ```
+  HTTP POST /api/payments responded 201 in 24 ms (user 1, role Member, trace 0HNQOTC1KPH7A:00000001)
+  ```
+
+  A request that takes 500 ms or more is logged again at `Warning` ("Slow request ...").
+- The business services log the events that change state, with the ids needed to follow
+  them up: member registered, subscription created, payment recorded, booking created,
+  booking cancelled (with the class whose seat came back) and member checked in.
+
+```
+Subscription 1 created for member 1 on plan 1; it becomes Active after a payment
+Payment 1 of 30 card recorded for subscription 1; the subscription is now Active
+Booking 1 created: member 1 took a seat in class 1
+```
+
+Levels live in `appsettings.json`: `Information` for the application, `Warning` for
+ASP.NET Core and for EF Core SQL commands, which keeps the log readable during a demo.
+The `traceId` in the request line is the same value a client sees in the `problem+json`
+body of a failed call, so one id connects the report to the log entry.
 ## Pagination
 
 The two list endpoints return a page, not the whole table:
@@ -208,6 +235,7 @@ in-memory SQLite database, so it never touches `fitgym.db`.
 `main` holds released states, `develop` integrates the work and every task gets a
 `feature/LUAN2-xx` branch that is merged back with a merge commit, so the history shows
 where each feature started and where it joined.
+
 
 
 

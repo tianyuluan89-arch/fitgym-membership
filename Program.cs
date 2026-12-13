@@ -107,6 +107,9 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+// First in the pipeline so every request is timed, including the ones that end in 401.
+app.UseMiddleware<RequestLoggingMiddleware>();
+
 // Apply the migrations on startup (creating the file database if it is missing)
 // and load the demo data once. Migrate() is idempotent: it only runs the
 // migrations the database has not seen yet, so the schema can be versioned and
