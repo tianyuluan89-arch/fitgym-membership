@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using FitGym.Data;
 using FitGym.Models;
 
@@ -7,10 +8,12 @@ namespace FitGym.Services
     public class SubscriptionService : ISubscriptionService
     {
         private readonly FitGymDbContext _db;
+        private readonly ILogger<SubscriptionService> _logger;
 
-        public SubscriptionService(FitGymDbContext db)
+        public SubscriptionService(FitGymDbContext db, ILogger<SubscriptionService>? logger = null)
         {
             _db = db;
+            _logger = logger ?? NullLogger<SubscriptionService>.Instance;
         }
 
         public void SeedSubscription(Subscription s)
@@ -62,6 +65,10 @@ namespace FitGym.Services
             };
             _db.Subscriptions.Add(subscription);
             _db.SaveChanges();
+
+            _logger.LogInformation(
+                "Subscription {SubscriptionId} created for member {MemberId} on plan {PlanId}; it becomes Active after a payment",
+                subscription.Id, memberId, planId);
             return subscription;
         }
 
