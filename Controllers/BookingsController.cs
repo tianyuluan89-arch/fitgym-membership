@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +19,40 @@ namespace FitGym.Controllers
         {
             _bookingService = bookingService;
             _subscriptionService = subscriptionService;
+        }
+
+        /// <summary>
+        /// Get one page of bookings, newest first.
+        /// GET: api/bookings?memberId=1&amp;classId=2&amp;status=Booked&amp;page=1&amp;pageSize=20
+        /// </summary>
+        /// <remarks>
+        /// A member always sees their own bookings, whatever memberId they send; asking for
+        /// somebody else's list is a 403. Staff see every member. All filters are optional,
+        /// so the reception desk can answer "who is booked in this class" as well.
+        /// </remarks>
+        [HttpGet]
+        public ActionResult<PagedResult<Booking>> GetAll(
+            [FromQuery] int? memberId,
+            [FromQuery] int? classId,
+            [FromQuery] string? status,
+            [FromQuery, Range(1, int.MaxValue)] int page = 1,
+            [FromQuery, Range(1, 100)] int pageSize = 20)
+        {
+            if (User.IsInRole("Member"))
+            {
+                var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (!int.TryParse(claim, out var selfId))
+                {
+                    return Problem(detail: "The token does not identify a member.", statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized");
+                }
+                if (memberId.HasValue && memberId.Value != selfId)
+                {
+                    return Forbid();
+                }
+                memberId = selfId;
+            }
+
+            return Ok(_bookingService.GetPage(memberId, classId, status, page, pageSize));
         }
 
         /// <summary>
@@ -58,6 +93,8 @@ namespace FitGym.Controllers
                     "SCHEDULE_CONFLICT" => Problem(detail: "The member already has a booking at that time.", statusCode: StatusCodes.Status409Conflict, title: "Schedule conflict",
                         extensions: new Dictionary<string, object?> { ["code"] = ex.Message }),
                     "CLASS_NOT_FOUND" => Problem(detail: "Workout class not found.", statusCode: StatusCodes.Status404NotFound, title: "Not found",
+                        extensions: new Dictionary<string, object?> { ["code"] = ex.Message }),
+                    "CLASS_CANCELLED" => Problem(detail: "The class has been cancelled.", statusCode: StatusCodes.Status409Conflict, title: "Class cancelled",
                         extensions: new Dictionary<string, object?> { ["code"] = ex.Message }),
                     _ => Problem(detail: "The booking could not be created.", statusCode: StatusCodes.Status400BadRequest, title: "Invalid booking",
                         extensions: new Dictionary<string, object?> { ["code"] = ex.Message })

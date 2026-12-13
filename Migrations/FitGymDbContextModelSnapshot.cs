@@ -292,6 +292,11 @@ namespace FitGym.Migrations
                     b.Property<DateTime>("Schedule")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("TrainerId")
                         .HasColumnType("INTEGER");
 
