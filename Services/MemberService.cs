@@ -75,6 +75,81 @@ namespace FitGym.Services
         {
             return _db.Members.FirstOrDefault(m => m.Id == id);
         }
+
+        /// <summary>
+        /// Builds the member's history with four projected queries instead of loading the
+        /// navigation properties, which would pull the whole subscription graph with it.
+        /// </summary>
+        public MemberHistory? GetHistory(int id)
+        {
+            var member = _db.Members.AsNoTracking().FirstOrDefault(m => m.Id == id);
+            if (member == null)
+            {
+                return null;
+            }
+
+            var subscriptions = _db.Subscriptions.AsNoTracking()
+                .Where(s => s.MemberId == id)
+                .OrderByDescending(s => s.StartDate)
+                .Select(s => new SubscriptionSummary
+                {
+                    Id = s.Id,
+                    PlanId = s.PlanId,
+                    PlanName = s.Plan != null ? s.Plan.Name : string.Empty,
+                    StartDate = s.StartDate,
+                    EndDate = s.EndDate,
+                    Status = s.Status
+                })
+                .ToList();
+
+            var bookings = _db.Bookings.AsNoTracking()
+                .Where(b => b.MemberId == id)
+                .OrderByDescending(b => b.BookedAt)
+                .Select(b => new BookingSummary
+                {
+                    Id = b.Id,
+                    ClassId = b.ClassId,
+                    ClassName = b.WorkoutClass != null ? b.WorkoutClass.Name : string.Empty,
+                    Schedule = b.WorkoutClass != null ? b.WorkoutClass.Schedule : default,
+                    BookedAt = b.BookedAt,
+                    Status = b.Status
+                })
+                .ToList();
+
+            var attendance = _db.Attendances.AsNoTracking()
+                .Where(a => a.MemberId == id)
+                .OrderByDescending(a => a.CheckedInAt)
+                .Select(a => new AttendanceSummary
+                {
+                    Id = a.Id,
+                    ClassId = a.ClassId,
+                    ClassName = a.WorkoutClass != null ? a.WorkoutClass.Name : string.Empty,
+                    CheckedInAt = a.CheckedInAt,
+                    Status = a.Status
+                })
+                .ToList();
+
+            // Only successful payments count towards the total; a pending payment has not
+            // bought anything yet.
+            var payments = _db.Payments.AsNoTracking()
+                .Where(p => p.Subscription != null && p.Subscription.MemberId == id && p.Status == "Success");
+
+            return new MemberHistory
+            {
+                MemberId = member.Id,
+                FullName = member.FullName,
+                Subscriptions = subscriptions,
+                Bookings = bookings,
+                Attendance = attendance,
+                Totals = new MemberTotals
+                {
+                    PaymentsCount = payments.Count(),
+                    PaidTotal = payments.Sum(p => (decimal?)p.Amount) ?? 0m,
+                    ActiveBookings = bookings.Count(b => b.Status == "Booked"),
+                    AttendedCount = attendance.Count
+                }
+            };
+        }
     }
 }
 
