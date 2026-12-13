@@ -24,8 +24,17 @@ Services/           business rules (booking, subscription, payment, attendance, 
 Models/             the eight entities
 Data/               FitGymDbContext and the demo seed
 FitGym.Tests/       unit tests and API integration tests
+docs/               architecture, entity diagram and the decision records
 postman/            Postman collection for manual checks
 ```
+
+## Documentation
+
+`docs/architecture.md` shows the layers, the request pipeline, the entity diagram
+(mermaid) and where each business rule lives. `docs/adr/` holds eight decision records:
+the layering, SQLite with migrations, JWT and password hashing, problem+json, pagination,
+structured logging, cancelling a class instead of deleting it, and the in-memory SQLite
+test setup. Each one states the alternative that was rejected and why.
 
 ## Getting started
 
