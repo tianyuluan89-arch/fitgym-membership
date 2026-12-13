@@ -14,7 +14,7 @@ project for group 972405.
 | Business rules | Services behind interfaces, registered with DI |
 | Persistence | Entity Framework Core 9 on SQLite |
 | Security | JWT bearer tokens with role-based authorization |
-| Tests | xUnit: 53 tests (service rules and API integration), run by GitHub Actions on every push |
+| Tests | xUnit: 53 tests (service rules and API integration), 92% line / 73% branch coverage, run by GitHub Actions on every push |
 
 ## Project layout
 
@@ -133,6 +133,20 @@ Levels live in `appsettings.json`: `Information` for the application, `Warning` 
 ASP.NET Core and for EF Core SQL commands, which keeps the log readable during a demo.
 The `traceId` in the request line is the same value a client sees in the `problem+json`
 body of a failed call, so one id connects the report to the log entry.
+## Tests and coverage
+
+```bash
+dotnet test FitGym.sln
+dotnet test FitGym.sln --collect:"XPlat Code Coverage" --results-directory TestResults
+```
+
+The suite covers the service rules (capacity, double booking, subscription lifecycle,
+payments, attendance, ownership, pagination, logging) and the HTTP layer through
+`WebApplicationFactory` (authentication, problem+json bodies, paging parameters).
+Latest run: 53 passed, 0 failed, 92.3% of lines and 73.3% of branches in `FitGym`.
+CI repeats the run on every push to `main` or `develop`, writes the two numbers to the
+job summary and keeps `coverage.cobertura.xml` as a build artifact.
+
 ## Pagination
 
 The two list endpoints return a page, not the whole table:

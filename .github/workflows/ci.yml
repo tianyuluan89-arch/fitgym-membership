@@ -25,4 +25,29 @@ jobs:
         run: dotnet build FitGym.sln --no-restore --configuration Release
 
       - name: Test
-        run: dotnet test FitGym.sln --no-build --configuration Release --logger "console;verbosity=normal"
+        run: >
+          dotnet test FitGym.sln --no-build --configuration Release
+          --logger "console;verbosity=normal"
+          --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+
+      - name: Coverage summary
+        run: |
+          report=$(find TestResults -name 'coverage.cobertura.xml' | head -n 1)
+          line=$(sed -n 's/.*line-rate="\([0-9.]*\)".*/\1/p' "$report" | head -n 1)
+          branch=$(sed -n 's/.*branch-rate="\([0-9.]*\)".*/\1/p' "$report" | head -n 1)
+          pct() { awk -v r="$1" 'BEGIN { printf "%.1f%%", r * 100 }'; }
+          {
+            echo "### Coverage"
+            echo ""
+            echo "| Metric | Value |"
+            echo "| --- | --- |"
+            echo "| Line | $(pct "$line") |"
+            echo "| Branch | $(pct "$branch") |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: TestResults/**/coverage.cobertura.xml
