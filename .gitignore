@@ -15,3 +15,8 @@ Thumbs.db
 *.db
 *.db-shm
 *.db-wal
+
+## Test and coverage output
+TestResults/
+coverage*.xml
+coverage*.json
