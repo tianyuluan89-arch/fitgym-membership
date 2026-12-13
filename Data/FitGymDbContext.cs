@@ -47,6 +47,7 @@ namespace FitGym.Data
             modelBuilder.Entity<WorkoutClass>(entity =>
             {
                 entity.Property(c => c.Name).IsRequired().HasMaxLength(120);
+                entity.Property(c => c.Status).IsRequired().HasMaxLength(20);
                 entity.HasOne(c => c.Trainer)
                     .WithMany(t => t.Classes)
                     .HasForeignKey(c => c.TrainerId)

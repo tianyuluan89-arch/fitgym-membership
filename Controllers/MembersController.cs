@@ -49,6 +49,38 @@ namespace FitGym.Controllers
             }
             return Ok(member);
         }
+
+        /// <summary>
+        /// Subscriptions, bookings, attendance and totals of one member.
+        /// GET: api/members/{id}/history
+        /// </summary>
+        /// <remarks>
+        /// A member may only read their own history; staff may read anyone's. Without this
+        /// rule the endpoint would expose the payment history of every member by id.
+        /// </remarks>
+        [HttpGet("{id}/history")]
+        public ActionResult<MemberHistory> GetHistory(int id)
+        {
+            if (User.IsInRole("Member"))
+            {
+                var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (!int.TryParse(claim, out var selfId))
+                {
+                    return Problem(detail: "The token does not identify a member.", statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized");
+                }
+                if (selfId != id)
+                {
+                    return Forbid();
+                }
+            }
+
+            var history = _memberService.GetHistory(id);
+            if (history == null)
+            {
+                return NotFound();
+            }
+            return Ok(history);
+        }
     }
 }
 

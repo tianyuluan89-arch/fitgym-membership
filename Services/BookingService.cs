@@ -58,6 +58,12 @@ namespace FitGym.Services
                 throw new InvalidOperationException("CLASS_NOT_FOUND");
             }
 
+            // A cancelled class still exists in the table, so it has to be rejected explicitly.
+            if (workoutClass.Status == "Cancelled")
+            {
+                throw new InvalidOperationException("CLASS_CANCELLED");
+            }
+
             // Rule 1: class is full -> HTTP 409 (mapped by controller)
             if (workoutClass.EnrolledCount >= workoutClass.Capacity)
             {
@@ -98,6 +104,44 @@ namespace FitGym.Services
         public Booking? GetBooking(int bookingId)
         {
             return _db.Bookings.AsNoTracking().FirstOrDefault(b => b.Id == bookingId);
+        }
+
+        /// <summary>
+        /// One page of bookings, newest first. The filters are optional, so the same call
+        /// serves "my bookings" (memberId from the token) and the reception desk view.
+        /// </summary>
+        public PagedResult<Booking> GetPage(int? memberId, int? classId, string? status, int page, int pageSize)
+        {
+            var query = _db.Bookings.AsNoTracking().AsQueryable();
+
+            if (memberId.HasValue)
+            {
+                query = query.Where(b => b.MemberId == memberId.Value);
+            }
+            if (classId.HasValue)
+            {
+                query = query.Where(b => b.ClassId == classId.Value);
+            }
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                query = query.Where(b => b.Status == status);
+            }
+
+            // Newest first, id as the tie-breaker so the pages do not shift between calls.
+            var ordered = query.OrderByDescending(b => b.BookedAt).ThenBy(b => b.Id);
+            var totalCount = ordered.Count();
+            var items = ordered
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToList();
+
+            return new PagedResult<Booking>
+            {
+                Items = items,
+                Page = page,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
         }
 
         public bool CancelBooking(int bookingId)

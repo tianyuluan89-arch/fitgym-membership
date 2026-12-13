@@ -14,7 +14,7 @@ project for group 972405.
 | Business rules | Services behind interfaces, registered with DI |
 | Persistence | Entity Framework Core 9 on SQLite |
 | Security | JWT bearer tokens with role-based authorization |
-| Tests | xUnit: 53 tests (service rules and API integration), 92% line / 73% branch coverage, run by GitHub Actions on every push |
+| Tests | xUnit: 64 tests (service rules and API integration), 93% line / 75% branch coverage, run by GitHub Actions on every push |
 
 ## Project layout
 
@@ -96,9 +96,13 @@ rejected with `400`.
 | GET | /api/stats | Admin, Receptionist | counters computed by the database |
 | GET | /api/members | Admin, Receptionist | one page of members (page, pageSize) |
 | GET | /api/members/{id} | Admin, Receptionist | read one member |
+| GET | /api/members/{id}/history | Member (own), Admin, Receptionist | subscriptions, bookings, attendance and totals of one member |
 | GET | /api/membership-plans | anonymous | list membership plans |
-| GET | /api/workout-classes | anonymous | one page of classes (page, pageSize) |
+| GET | /api/workout-classes | anonymous | one page of classes (page, pageSize, status) |
 | POST | /api/workout-classes | Trainer, Admin | schedule a class |
+| PUT | /api/workout-classes/{id} | Trainer, Admin | change the trainer, name, time or capacity |
+| DELETE | /api/workout-classes/{id} | Admin | cancel a class and the seats it holds |
+| GET | /api/bookings | Member (own), Trainer, Receptionist, Admin | one page of bookings (memberId, classId, status) |
 | POST | /api/subscriptions | Member (own), Receptionist, Admin | create a pending subscription |
 | GET | /api/subscriptions/active/{memberId} | Member, Receptionist | active subscription of a member |
 | POST | /api/payments | Member (own), Receptionist, Admin | record a payment and activate the subscription |
@@ -143,7 +147,7 @@ dotnet test FitGym.sln --collect:"XPlat Code Coverage" --results-directory TestR
 The suite covers the service rules (capacity, double booking, subscription lifecycle,
 payments, attendance, ownership, pagination, logging) and the HTTP layer through
 `WebApplicationFactory` (authentication, problem+json bodies, paging parameters).
-Latest run: 53 passed, 0 failed, 92.3% of lines and 73.3% of branches in `FitGym`.
+Latest run: 64 passed, 0 failed, 93.1% of lines and 74.8% of branches in `FitGym`.
 CI repeats the run on every push to `main` or `develop`, writes the two numbers to the
 job summary and keeps `coverage.cobertura.xml` as a build artifact.
 
@@ -220,6 +224,16 @@ matches the log entry.
     comes from the account row, so naming a role in the request body changes nothing.
 13. Every error, including an unhandled exception, is returned as problem+json with a
     traceId; see the Errors section.
+14. A class is never deleted for real: `DELETE` marks it `Cancelled`, cancels the bookings
+    that were still `Booked` and resets the counter. The attendance history and the
+    cancelled bookings keep pointing at a row that exists.
+15. A cancelled class cannot be booked (`409 CLASS_CANCELLED`) or changed (`409`), and
+    cancelling it twice is `409 CLASS_ALREADY_CANCELLED`.
+16. The capacity of a class cannot drop below the number of seats already taken
+    (`409 CAPACITY_BELOW_ENROLLED`).
+17. The list of classes hides cancelled rows unless `status=Cancelled` or `status=All` is
+    requested, and a member's booking list always belongs to that member: asking for
+    another member's `memberId` is `403`.
 
 ## Tests
 
