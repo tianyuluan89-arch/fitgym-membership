@@ -21,6 +21,40 @@ namespace FitGym.Controllers
         }
 
         /// <summary>
+        /// Get one page of payments, newest first.
+        /// GET: api/payments?subscriptionId=100&amp;memberId=1&amp;page=1&amp;pageSize=20
+        /// </summary>
+        /// <remarks>
+        /// A member always sees their own payments, whatever memberId they send; asking
+        /// for somebody else's is a 403. The reception desk sees every payment, which is
+        /// what it needs to reconcile the till at the end of the day.
+        /// </remarks>
+        [HttpGet]
+        [Authorize(Roles = "Receptionist,Member,Admin")]
+        public ActionResult<PagedResult<Payment>> GetAll(
+            [FromQuery] int? subscriptionId,
+            [FromQuery] int? memberId,
+            [FromQuery, Range(1, int.MaxValue)] int page = 1,
+            [FromQuery, Range(1, 100)] int pageSize = 20)
+        {
+            if (User.IsInRole("Member"))
+            {
+                var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (!int.TryParse(claim, out var selfId))
+                {
+                    return Problem(detail: "The token does not identify a member.", statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized");
+                }
+                if (memberId.HasValue && memberId.Value != selfId)
+                {
+                    return Forbid();
+                }
+                memberId = selfId;
+            }
+
+            return Ok(_paymentService.GetPage(subscriptionId, memberId, page, pageSize));
+        }
+
+        /// <summary>
         /// Record a successful payment and activate the linked subscription.
         /// POST: api/payments
         /// </summary>

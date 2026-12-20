@@ -14,7 +14,7 @@ project for group 972405.
 | Business rules | Services behind interfaces, registered with DI |
 | Persistence | Entity Framework Core 9 on SQLite |
 | Security | JWT bearer tokens with role-based authorization |
-| Tests | xUnit: 64 tests (service rules and API integration), 93% line / 75% branch coverage, run by GitHub Actions on every push |
+| Tests | xUnit: 72 tests (service rules and API integration), 93% line / 75% branch coverage, run by GitHub Actions on every push |
 
 ## Project layout
 
@@ -113,7 +113,9 @@ rejected with `400`.
 | DELETE | /api/workout-classes/{id} | Admin | cancel a class and the seats it holds |
 | GET | /api/bookings | Member (own), Trainer, Receptionist, Admin | one page of bookings (memberId, classId, status) |
 | POST | /api/subscriptions | Member (own), Receptionist, Admin | create a pending subscription |
-| GET | /api/subscriptions/active/{memberId} | Member, Receptionist | active subscription of a member |
+| GET | /api/subscriptions | Member (own), Receptionist, Admin | one page of subscriptions (memberId, status) |
+| GET | /api/subscriptions/active/{memberId} | Member (own), Receptionist | active subscription of a member |
+| GET | /api/payments | Member (own), Receptionist, Admin | one page of payments (subscriptionId, memberId) |
 | POST | /api/payments | Member (own), Receptionist, Admin | record a payment and activate the subscription |
 | POST | /api/workout-classes/{classId}/book | Member | book a class |
 | DELETE | /api/bookings/{id}/cancel | Member (own), Receptionist, Trainer, Admin | cancel a booking |

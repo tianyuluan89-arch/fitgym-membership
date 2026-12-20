@@ -77,6 +77,38 @@ namespace FitGym.Services
             return _db.Subscriptions.AsNoTracking().FirstOrDefault(s => s.Id == subscriptionId);
         }
 
+        public PagedResult<Subscription> GetPage(int? memberId, string? status, int page, int pageSize)
+        {
+            var query = _db.Subscriptions.AsNoTracking().AsQueryable();
+
+            if (memberId.HasValue)
+            {
+                query = query.Where(s => s.MemberId == memberId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                // Status is compared as stored ("Pending", "Active", "Expired") so the
+                // filter matches what the API returns instead of hiding case mistakes.
+                query = query.Where(s => s.Status == status);
+            }
+
+            var ordered = query.OrderByDescending(s => s.Id);
+            var totalCount = ordered.Count();
+            var items = ordered
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToList();
+
+            return new PagedResult<Subscription>
+            {
+                Items = items,
+                Page = page,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
+        }
+
         public Subscription? GetActiveSubscription(int memberId)
         {
             var now = DateTime.UtcNow;

@@ -54,12 +54,60 @@ namespace FitGym.Controllers
         }
 
         /// <summary>
+        /// Get one page of subscriptions, newest first.
+        /// GET: api/subscriptions?memberId=1&amp;status=Active&amp;page=1&amp;pageSize=20
+        /// </summary>
+        /// <remarks>
+        /// A member always sees their own subscriptions, whatever memberId they send;
+        /// asking for somebody else's list is a 403. Without this the endpoint would
+        /// hand out who bought which plan.
+        /// </remarks>
+        [HttpGet]
+        [Authorize(Roles = "Member,Receptionist,Admin")]
+        public ActionResult<PagedResult<Subscription>> GetAll(
+            [FromQuery] int? memberId,
+            [FromQuery] string? status,
+            [FromQuery, Range(1, int.MaxValue)] int page = 1,
+            [FromQuery, Range(1, 100)] int pageSize = 20)
+        {
+            if (User.IsInRole("Member"))
+            {
+                var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (!int.TryParse(claim, out var selfId))
+                {
+                    return Problem(detail: "The token does not identify a member.", statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized");
+                }
+                if (memberId.HasValue && memberId.Value != selfId)
+                {
+                    return Forbid();
+                }
+                memberId = selfId;
+            }
+
+            return Ok(_subscriptionService.GetPage(memberId, status, page, pageSize));
+        }
+
+        /// <summary>
         /// Get the active subscription for a member.
         /// GET: api/subscriptions/active/{memberId}
         /// </summary>
         [HttpGet("active/{memberId}")]
         public ActionResult<Subscription> GetActive(int memberId)
         {
+            // Same rule as the list above: a member may read only their own subscription.
+            if (User.IsInRole("Member"))
+            {
+                var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (!int.TryParse(claim, out var selfId))
+                {
+                    return Problem(detail: "The token does not identify a member.", statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized");
+                }
+                if (memberId != selfId)
+                {
+                    return Forbid();
+                }
+            }
+
             var subscription = _subscriptionService.GetActiveSubscription(memberId);
             if (subscription == null)
             {
