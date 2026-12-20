@@ -139,6 +139,7 @@ the bookings and attendance that point at it still resolve (ADR 0007).
 | a subscription turns Active only after payment | `PaymentService.RecordPayment` |
 | an expired subscription is closed on read | `SubscriptionService.GetActiveSubscription` |
 | a member can only act on their own rows | controllers, member id from the token |
+| a member can only read their own subscriptions and payments | `SubscriptionsController`, `PaymentsController`, 403 otherwise |
 | a cancelled class cannot be booked | `BookingService.BookClass`, `CLASS_CANCELLED` |
 | capacity cannot drop below the seats taken | `WorkoutClassesController.Update` |
 | every error is problem+json | `Program.cs`, `GlobalExceptionHandler` |
@@ -158,6 +159,7 @@ the bookings and attendance that point at it still resolve (ADR 0007).
 | `PaginationTests` | page metadata, limits |
 | `LoggingTests` | the request line and the business events |
 | `ApiSurfaceTests` | bookings list, class update and cancel, member history |
+| `ReadEndpointsTests` | subscription and payment lists, their filters and their 403s |
 
 `TestDb` gives a service test its own in-memory SQLite database;
 `IntegrationFixture` does the same for `WebApplicationFactory`, so an HTTP test and a
