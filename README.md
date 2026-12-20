@@ -52,6 +52,25 @@ The API listens on the port printed in the console. The Swagger UI is served at
 explored right after `dotnet run`. The raw description is at `/swagger/v1/swagger.json`
 (OpenAPI 3.0), with the JWT **Authorize** button already configured.
 
+`global.json` pins the SDK to the 9.0 line, so a machine with a newer SDK still builds
+the project with the version the course uses.
+
+## Run in a container
+
+The Dockerfile builds twice: an SDK stage publishes the app, an ASP.NET runtime stage
+serves it. The image listens on 8080 and keeps the SQLite file on a volume, so the demo
+data is still there after a restart.
+
+```
+docker build -t fitgym .
+docker run -p 8080:8080 -v fitgym-data:/app/data fitgym
+```
+
+`curl http://localhost:8080/health` answers once the migrations have run. The connection
+string can be overridden with `-e ConnectionStrings__FitGym="Data Source=/app/data/fitgym.db"`
+if the database should live somewhere else. CI builds the image and asks for `/health`
+on every push, so a broken Dockerfile fails the build instead of the handover.
+
 ## Database
 
 The API stores everything in a SQLite file, so data survives a restart.
