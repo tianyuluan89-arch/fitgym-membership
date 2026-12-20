@@ -1,0 +1,25 @@
+# Build output and IDE state are rebuilt inside the image.
+**/bin/
+**/obj/
+**/TestResults/
+.vs/
+.vscode/
+.idea/
+
+# Git history is not needed to compile.
+.git/
+.gitignore
+
+# The tests are not part of the runtime image; leaving them out also stops
+# the nested test project from being restored twice.
+FitGym.Tests/
+
+# A local database must never leak into an image.
+*.db
+*.db-shm
+*.db-wal
+
+# Documents and tooling that the container does not use.
+docs/
+postman/
+*.md
