@@ -51,3 +51,24 @@ jobs:
         with:
           name: coverage
           path: TestResults/**/coverage.cobertura.xml
+
+  container:
+    runs-on: ubuntu-latest
+
+    # The Dockerfile is part of what gets handed over, so a broken image build
+    # should fail here and not in somebody else's terminal.
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the runtime image
+        run: docker build --tag fitgym:ci .
+
+      - name: Run the image and ask for its health endpoint
+        run: |
+          docker run --detach --name fitgym --publish 8080:8080 fitgym:ci
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://localhost:8080/health; then exit 0; fi
+            sleep 2
+          done
+          docker logs fitgym
+          exit 1

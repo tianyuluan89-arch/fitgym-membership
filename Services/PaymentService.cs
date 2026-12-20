@@ -39,6 +39,47 @@ namespace FitGym.Services
             return _db.Subscriptions.AsNoTracking().FirstOrDefault(s => s.Id == subscriptionId);
         }
 
+        /// <summary>
+        /// The member filter is applied through the subscription table because a payment
+        /// only knows the subscription it belongs to, not the member who paid.
+        /// </summary>
+        public PagedResult<Payment> GetPage(int? subscriptionId, int? memberId, int page, int pageSize)
+        {
+            var query = _db.Payments.AsNoTracking().AsQueryable();
+
+            if (subscriptionId.HasValue)
+            {
+                query = query.Where(p => p.SubscriptionId == subscriptionId.Value);
+            }
+
+            if (memberId.HasValue)
+            {
+                var owned = _db.Subscriptions
+                    .Where(s => s.MemberId == memberId.Value)
+                    .Select(s => s.Id);
+                query = query.Where(p => owned.Contains(p.SubscriptionId));
+            }
+
+            // PaidAt can repeat inside one request, so the id breaks the tie and keeps
+            // the pages stable while somebody walks through them.
+            var ordered = query
+                .OrderByDescending(p => p.PaidAt)
+                .ThenByDescending(p => p.Id);
+            var totalCount = ordered.Count();
+            var items = ordered
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToList();
+
+            return new PagedResult<Payment>
+            {
+                Items = items,
+                Page = page,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
+        }
+
         public Payment RecordPayment(int subscriptionId, decimal amount, string method)
         {
             if (amount <= 0)

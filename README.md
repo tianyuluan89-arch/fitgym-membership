@@ -14,7 +14,7 @@ project for group 972405.
 | Business rules | Services behind interfaces, registered with DI |
 | Persistence | Entity Framework Core 9 on SQLite |
 | Security | JWT bearer tokens with role-based authorization |
-| Tests | xUnit: 64 tests (service rules and API integration), 93% line / 75% branch coverage, run by GitHub Actions on every push |
+| Tests | xUnit: 72 tests (service rules and API integration), 93% line / 75% branch coverage, run by GitHub Actions on every push |
 
 ## Project layout
 
@@ -51,6 +51,25 @@ The API listens on the port printed in the console. The Swagger UI is served at
 `/swagger` in every environment, and the host root redirects there, so the API can be
 explored right after `dotnet run`. The raw description is at `/swagger/v1/swagger.json`
 (OpenAPI 3.0), with the JWT **Authorize** button already configured.
+
+`global.json` pins the SDK to the 9.0 line, so a machine with a newer SDK still builds
+the project with the version the course uses.
+
+## Run in a container
+
+The Dockerfile builds twice: an SDK stage publishes the app, an ASP.NET runtime stage
+serves it. The image listens on 8080 and keeps the SQLite file on a volume, so the demo
+data is still there after a restart.
+
+```
+docker build -t fitgym .
+docker run -p 8080:8080 -v fitgym-data:/app/data fitgym
+```
+
+`curl http://localhost:8080/health` answers once the migrations have run. The connection
+string can be overridden with `-e ConnectionStrings__FitGym="Data Source=/app/data/fitgym.db"`
+if the database should live somewhere else. CI builds the image and asks for `/health`
+on every push, so a broken Dockerfile fails the build instead of the handover.
 
 ## Database
 
@@ -113,7 +132,9 @@ rejected with `400`.
 | DELETE | /api/workout-classes/{id} | Admin | cancel a class and the seats it holds |
 | GET | /api/bookings | Member (own), Trainer, Receptionist, Admin | one page of bookings (memberId, classId, status) |
 | POST | /api/subscriptions | Member (own), Receptionist, Admin | create a pending subscription |
-| GET | /api/subscriptions/active/{memberId} | Member, Receptionist | active subscription of a member |
+| GET | /api/subscriptions | Member (own), Receptionist, Admin | one page of subscriptions (memberId, status) |
+| GET | /api/subscriptions/active/{memberId} | Member (own), Receptionist | active subscription of a member |
+| GET | /api/payments | Member (own), Receptionist, Admin | one page of payments (subscriptionId, memberId) |
 | POST | /api/payments | Member (own), Receptionist, Admin | record a payment and activate the subscription |
 | POST | /api/workout-classes/{classId}/book | Member | book a class |
 | DELETE | /api/bookings/{id}/cancel | Member (own), Receptionist, Trainer, Admin | cancel a booking |
